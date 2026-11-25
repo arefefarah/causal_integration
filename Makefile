@@ -55,9 +55,9 @@ behavioral:  ## the behavioral analyses of RUN (Fig. 4, the bias figure), no tor
 neuronal:  ## the neuronal-level analyses of RUN (figS_units_network, figS_lesion_networks), no torch needed  (make neuronal RUN=flagship)
 	poetry run python scripts/neuronal/run.py --run $(RUN)
 
-seeds:  ## the unit and lesion analyses across N seeds of RUN (Figs. 8, 9, S1, S2): trains seeds 1..N-1 (hours), then analyses and draws  (make seeds RUN=flagship N=100)
+seeds:  ## the unit and lesion analyses across N seeds of RUN (Figs. 8, 9): trains seeds 1..N-1 (hours), then analyses and draws  (make seeds RUN=flagship N=100)
 	poetry run python scripts/neuronal/seeds.py train    --run $(RUN) --n $(N)
-	poetry run python scripts/neuronal/seeds.py all      --run $(RUN) --n $(N) --extras damage pairs clamp
+	poetry run python scripts/neuronal/seeds.py all      --run $(RUN) --n $(N)
 	poetry run python scripts/neuronal/seeds.py patterns --run $(RUN)
 	poetry run python scripts/neuronal/seeds.py units    --run $(RUN)
 	poetry run python scripts/neuronal/seeds.py lesion   --run $(RUN)

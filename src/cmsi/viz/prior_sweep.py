@@ -17,12 +17,14 @@ import numpy as np
 from matplotlib import pyplot as plt
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import Normalize
+from scipy import stats
 
 from cmsi.viz.manuscript import (
     CELL_WIDE,
     FIG_SWEEP,
     PANEL_FONT,
     PANEL_LW,
+    PANEL_MARGIN,
     PANEL_MS,
     cell_axes,
     finish_panel,
@@ -167,10 +169,30 @@ def hump_panel(rows, ax=None):
 # --------------------------------------------------------------------------- #
 FOLDER = FIG_SWEEP                  # results/manuscript/fig6_prior_sweep/fig6_prior_sweep.*
 COLORBAR_RESERVE = 0.62                      # in, carved from A's axes width
+# B is square: its axes are as wide as the standard axes are tall, so the
+# identity line runs at 45 degrees. The rest of B's wide cell, right of the
+# axes, holds B's legend, which inside a square axes would cover the identity
+# line or the top point.
+B_SIDE = CELL_WIDE[1] - PANEL_MARGIN["bottom"] - PANEL_MARGIN["top"]              # 1.75 in
+B_RESERVE = CELL_WIDE[0] - PANEL_MARGIN["left"] - PANEL_MARGIN["right"] - B_SIDE  # in, right of B
+
+
+def _ci95(row):
+    """Half-width of the 95 % confidence interval of a mean midpoint over
+    networks, t(0.975, n - 1) x SEM, from an aggregated row of the sweep
+    (midpoint_net_sem, n_seeds); 0 for a single network."""
+    sem = row.get("midpoint_net_sem", 0.0) or 0.0
+    n = int(row.get("n_seeds", 1) or 1)
+    if n < 2 or not np.isfinite(sem) or sem <= 0:
+        return 0.0
+    return float(stats.t.ppf(0.975, n - 1) * sem)
 
 
 def manuscript_figure(rows, curves):
-    """A + B: two CELL_WIDE cells in one row -> 7.5 x 2.5 in.
+    """A + B: two CELL_WIDE cells in one row -> 7.5 x 2.5 in; B's axes are
+    square (B_SIDE), with B's legend beside them inside B's cell. B's error
+    bars are the 95 % confidence interval of each mean over networks
+    (`_ci95`).
 
     Same content as `figure`, restyled to the standard: 8/9-pt text, 12-pt
     panel letters, absolute margins shared with every other manuscript figure.
@@ -185,7 +207,7 @@ def manuscript_figure(rows, curves):
     fig = plt.figure(figsize=(W, H))
     axA = cell_axes(fig, CELL_WIDE, origin=(0, 0),
                     reserve_right=COLORBAR_RESERVE)
-    axB = cell_axes(fig, CELL_WIDE, origin=(CELL_WIDE[0], 0))
+    axB = cell_axes(fig, CELL_WIDE, origin=(CELL_WIDE[0], 0), reserve_right=B_RESERVE)
 
     # ---- A -------------------------------------------------------------------
     for r in rows:
@@ -233,10 +255,12 @@ def manuscript_figure(rows, curves):
         lo = float(min(mn[ok].min(), mo[ok].min())) - 1.2
         hi = float(max(mn[ok].max(), mo[ok].max())) + 1.2
         axB.plot([lo, hi], [lo, hi], "--", lw=1, color=OPT, zorder=1, label="identity")
-        sem = np.array([r.get("midpoint_net_sem", 0.0) or 0.0 for r in rows])
-        if np.any(sem > 0):
-            axB.errorbar(mo, mn, yerr=sem, fmt="none", ecolor="#8B96A8",
-                         elinewidth=0.9, capsize=2, zorder=2)
+        # 95 % confidence interval of each mean over networks, in front of the
+        # dots: most intervals are shorter than a dot's radius
+        ci = np.array([_ci95(r) for r in rows])
+        if np.any(ci > 0):
+            axB.errorbar(mo, mn, yerr=ci, fmt="none", ecolor="#222222",
+                         elinewidth=0.8, capsize=1.6, capthick=0.8, zorder=4)
         for r, a, b in zip(rows, mo, mn, strict=True):
             axB.scatter(a, b, s=26, color=col[r["p_common"]], zorder=3,
                         edgecolor="white", linewidth=0.6)
@@ -244,10 +268,12 @@ def manuscript_figure(rows, curves):
             sl, ic = np.polyfit(mo[ok], mn[ok], 1)
             rr = np.corrcoef(mo[ok], mn[ok])[0, 1] ** 2
             axB.plot([lo, hi], [sl * lo + ic, sl * hi + ic], lw=PANEL_LW, color=NET,
-                     zorder=2, label=f"fit: slope {sl:.2f}, R\u00b2 = {rr:.3f}")
+                     zorder=2, label=f"fit: slope {sl:.2f},\nR\u00b2 = {rr:.3f}")
         axB.set(xlim=(lo, hi), ylim=(lo, hi))
         finish_panel(axB, "analytical midpoint (deg)", "network midpoint (deg)",
-                     "Quantitative match, no free parameters", "upper left")
+                     "Quantitative match, no free parameters")
+        axB.legend(fontsize=PANEL_FONT["legend"], loc="upper left",
+                   bbox_to_anchor=(1.04, 1.0), borderaxespad=0.0, handlelength=1.6)
     else:
         axB.text(0.5, 0.5, "no usable transition fit\n(see sweep.json)", ha="center",
                  va="center", transform=axB.transAxes, fontsize=PANEL_FONT["label"],

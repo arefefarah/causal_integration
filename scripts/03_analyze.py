@@ -344,6 +344,12 @@ def analyse(run, twin=None, control=None, config=None):
     arrays["rf_gain_field"] = shifts["gain_field"]
     print(f"median RF shift gain (0 = spatial code, +1 = retinal): "
           f"{shifts['median_shift_gain']:.2f}")
+    # the same sweep read from the first hidden layer, the SIL (figure 7C)
+    shifts_sil = analysis.rf_shift(model, d_full["encoders"], cfg, layer="sil")
+    metrics["rf_shift_median_gain_sil"] = shifts_sil["median_shift_gain"]
+    arrays["rf_shift_gain_sil"] = shifts_sil["shift_gain"]
+    arrays["rf_gain_field_sil"] = shifts_sil["gain_field"]
+    print(f"median RF shift gain of the SIL: {shifts_sil['median_shift_gain']:.2f}")
 
     # --- 5. emergent vs imposed (optional) --------------------------------
     if twin:

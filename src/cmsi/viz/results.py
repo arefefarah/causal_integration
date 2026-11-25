@@ -776,8 +776,10 @@ def panel_variance_hump(sig, output_name, legend=True, ax=None):
     return fig
 
 
-def panel_decoding(causal, twin=None, ax=None, bar_width=0.2):
-    """07_emergent_vs_imposed on the WIDE cell: held-out R² for the trial-wise
+def panel_decoding(causal, twin=None, ax=None, bar_width=0.2, cell=CELL_WIDE,
+                   title="where the causal posterior is decodable"):
+    """07_emergent_vs_imposed as a manuscript panel, on the WIDE cell unless
+    `cell` says otherwise: held-out R² for the trial-wise
     posterior p(C=1|x) from each hidden layer, the causal network beside its
     always-fuse twin (same architecture and inputs, fused targets only),
     which is the controlled contrast. Drawn by `_draw_decoding`, like the
@@ -786,44 +788,79 @@ def panel_decoding(causal, twin=None, ax=None, bar_width=0.2):
     legend spans about a quarter of the range, and a value label stands
     about 0.1 above a bar of 1.0 (measured on the render).
     """
-    ax = _panel_axes(ax, cell=CELL_WIDE)
+    ax = _panel_axes(ax, cell=cell)
     series = [("causal network", causal, COLORS["network"])]
     if twin:
         series.append(("always-fuse twin", twin, COLORS["twin"]))
     _draw_decoding(ax, series, bar_width=bar_width, ylim_top=1.45,
                    value_fontsize=PANEL_FONT["legend"])
     return _finish_panel(ax, "hidden layer", "held-out R² for p(C=1|x)",
-                         "where the causal posterior is decodable", "upper right")
+                         title, "upper right")
 
 
-def panel_rf_shift(saved, ax=None, bin_width=0.1):
-    """The left half of 14_rf_shifts on the WIDE cell: the RF shift gain of
-    every MSL unit (d preferred spatial position / d eye position) with the
-    two reference frames marked -- 0, a spatial (body-frame) code; +1, a
-    retinal one. The x range always includes both marks, so a spatial code
-    reads as a pile at zero with the retinal mark standing alone; the bins
-    are `bin_width` wide and aligned to zero. The median goes in the title,
-    the way the error histograms carry their bias.
-    """
-    ax = _panel_axes(ax, cell=CELL_WIDE)
-    g = np.asarray(saved["rf_shift_gain"], float)
-    g = g[np.isfinite(g)]
-    lo = min(-0.5, np.floor(g.min() / bin_width) * bin_width)
-    hi = max(1.3, np.ceil(g.max() / bin_width) * bin_width)
+RF_SHIFT_KEYS = {"msl": "rf_shift_gain", "sil": "rf_shift_gain_sil"}   # in analysis.npz
+
+
+def rf_shift_frame(gains, bin_width=0.1):
+    """The axes of the RF shift histogram for one or more layers' gains:
+    (lo, hi), an x range in `bin_width` bins aligned to zero that always
+    holds both reference frames (0 and +1), and ymax, 40 % above the tallest
+    bin, headroom for the legend over the low tail. Several layers get one
+    frame that holds them all, so their panels share their axes."""
+    gs = [np.asarray(x, float) for x in gains]
+    gs = [x[np.isfinite(x)] for x in gs]
+    allg = np.concatenate(gs)
+    lo = min(-0.5, np.floor(allg.min() / bin_width) * bin_width)
+    hi = max(1.3, np.ceil(allg.max() / bin_width) * bin_width)
     edges = np.round(np.arange(lo, hi + bin_width / 2, bin_width), 6)
-    counts, _, _ = ax.hist(g, bins=edges, color=COLORS["network"],
-                           edgecolor="white", linewidth=0.4)
+    top = max(np.histogram(x, bins=edges)[0].max() for x in gs)
+    return float(lo), float(hi), 1.4 * max(float(top), 1.0)
+
+
+def panel_rf_shift(saved, ax=None, bin_width=0.1, layer="msl", frame=None,
+                   cell=CELL_WIDE, compact=False):
+    """The left half of 14_rf_shifts as a manuscript panel: the RF shift gain
+    of every unit of one hidden layer (`layer` "msl" or "sil", stored as
+    RF_SHIFT_KEYS gives) -- d preferred spatial position / d eye position --
+    with the two reference frames marked: 0, a spatial (body-frame) code;
+    +1, a retinal one. The x range always includes both marks, so a spatial
+    code reads as a pile at zero with the retinal mark standing alone; the
+    bins are `bin_width` wide and aligned to zero. `frame` (rf_shift_frame)
+    lets two layers' panels share their axes. The median goes in the title,
+    the way the error histograms carry their bias. On the WIDE cell unless
+    `cell` says otherwise; `compact` gives the shorter title and x label
+    that fit a standard cell, and puts the legend on a white ground: on the
+    narrower axes it can reach past the zero line, and the ground keeps its
+    text clear of the line.
+    """
+    ax = _panel_axes(ax, cell=cell)
+    g = np.asarray(saved[RF_SHIFT_KEYS[layer]], float)
+    g = g[np.isfinite(g)]
+    lo, hi, ymax = frame if frame is not None else rf_shift_frame([g], bin_width)
+    edges = np.round(np.arange(lo, hi + bin_width / 2, bin_width), 6)
+    ax.hist(g, bins=edges, color=COLORS["network"], edgecolor="white", linewidth=0.4)
     ax.axvline(0, ls="--", lw=PANEL_LW, color=COLORS["analytical"],
                label="spatial code (0)")
     ax.axvline(1, ls=":", lw=PANEL_LW, color=COLORS["analytical"],
                label="retinal code (+1)")
     ax.set_xlim(lo, hi)
     # headroom for the legend (upper left, over the low tail), as in figure 5
-    ax.set_ylim(0, 1.4 * max(counts.max(), 1))
-    return _finish_panel(ax, "RF shift gain (Δ preferred position / Δ eye)",
-                         "MSL units",
-                         f"reference frame of MSL units   median {np.median(g):.2f}",
-                         "upper left")
+    ax.set_ylim(0, ymax)
+    name, med = layer.upper(), np.median(g)
+    if compact:
+        xlabel, title = "RF shift gain", f"{name} reference frame, median {med:.2f}"
+    else:
+        xlabel = "RF shift gain (Δ preferred position / Δ eye)"
+        title = f"reference frame of {name} units   median {med:.2f}"
+    fig = _finish_panel(ax, xlabel, f"{name} units", title, "upper left")
+    if compact:
+        legend = ax.get_legend()
+        legend.set_frame_on(True)
+        ground = legend.get_frame()
+        ground.set_facecolor("white")
+        ground.set_edgecolor("none")
+        ground.set_alpha(1.0)
+    return fig
 
 
 def manuscript_row(draw):
@@ -901,21 +938,28 @@ def manuscript_panels(pred, d, names, analysis_cfg, w, w_prop, saved, metrics):
     else:
         print("figure 5 skipped: no variance_signature in metrics.json")
     # figure 7: the posterior decoded by layer (06/07), causal network beside
-    # its twin, and the RF shift gains of the MSL units (14) -- two WIDE
-    # cells, 7.5 x 2.5 in, the same outer size as figure 5
-    if "post_c1_decoding_r2" in metrics and "rf_shift_gain" in files:
+    # its twin (A), and the RF shift gains (14) of the MSL (B) and of the SIL
+    # units (C) -- three standard cells, 7.5 x 2.5 in; B and C share their
+    # axes, so the two layers compare directly
+    rf_keys = [RF_SHIFT_KEYS[k] for k in ("msl", "sil")]
+    if "post_c1_decoding_r2" in metrics and all(k in files for k in rf_keys):
         dec, twin = metrics["post_c1_decoding_r2"], metrics.get("twin_post_c1_decoding_r2")
+        frame = rf_shift_frame([saved[k] for k in rf_keys])
 
         def dc(ax=None):
-            return panel_decoding(dec, twin, ax=ax)
+            return panel_decoding(dec, twin, ax=ax, cell=CELL_SQUARE,
+                                  title="where the posterior is decodable")
 
-        def rf(ax=None):
-            return panel_rf_shift(saved, ax=ax)
+        def rf(layer):
+            return lambda ax=None: panel_rf_shift(saved, ax=ax, layer=layer, frame=frame,
+                                                  cell=CELL_SQUARE, compact=True)
 
         figs[f"{FIG_DECODING}/A_decoding"] = dc()
-        figs[f"{FIG_DECODING}/B_rf_shift"] = rf()
-        figs[f"{FIG_DECODING}/{FIG_DECODING}"] = manuscript_grid([dc, rf], ncols=2, cell=CELL_WIDE)
+        figs[f"{FIG_DECODING}/B_rf_shift"] = rf("msl")()
+        figs[f"{FIG_DECODING}/C_rf_shift_sil"] = rf("sil")()
+        figs[f"{FIG_DECODING}/{FIG_DECODING}"] = manuscript_grid(
+            [dc, rf("msl"), rf("sil")], ncols=3)
     else:
         print("figure 7 skipped: needs post_c1_decoding_r2 in metrics.json and "
-              "rf_shift_gain in analysis.npz")
+              "rf_shift_gain and rf_shift_gain_sil in analysis.npz (03_analyze.py)")
     return figs

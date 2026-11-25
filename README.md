@@ -110,15 +110,14 @@ one place a figure is numbered (`FIG_*`).
 | 2 | `fig2_output_scatter` | `04_figures.py --run flagship --only manuscript` |
 | 3 | `fig3_fusion_weight` | `04_figures.py` (panels A and B) |
 | 4 | `fig4_bias_disparity` | `scripts/08_behavioral.py fig4` (three panels: A the relative bias against true disparity, as in Körding et al. 2007, Fig. 2e, on probe trials of fixed true positions, at two priors (p_common 0.3, 0.5) of the run's configuration (`bias-disparity`; for the paper `pcommon03` and `flagship`); B the hand bias against the signed true disparity on probe trials, as in Dokka et al. 2019, Fig. 1F (panel B of `dokka-probe`); C the hand bias by the cause the network inferred, as in Dokka et al. 2019, Fig. 4C, and Rideaux et al. 2021, Fig. 2D-E (`decision-bias`)) |
-| 5 | `fig5_variance_hump` | `04_figures.py` |
+| 5 | `fig5_variance_analysis` | `04_figures.py` |
 | 6 | `fig6_prior_sweep` | `05_prior_sweep.py` (`--replot` redraws from the stored sweep) |
-| 7 | `fig7_decoding_rf_shift` | `04_figures.py` |
+| 7 | `fig7_decoding_rf_shift` | `04_figures.py` (three panels: A the causal posterior decoded from each hidden layer, beside the always-fuse twin; B and C the RF shift gains of the MSL and of the SIL units, on the same axes, from the arrays `03_analyze.py` stores) |
 | 8 | `fig8_units_seeds` | `scripts/neuronal/seeds.py units` |
 | 9 | `fig9_lesion_seeds` | `scripts/neuronal/seeds.py lesion` |
 | 10 | `fig10_transformation_decision` | `scripts/transformation/manuscript_figures.py` |
-| S1, S2 | `figS_lesion_seeds`, `figS_lesion_pairs_seeds` | `scripts/neuronal/seeds.py si` |
 | supporting | `figS_lesion_networks`, `figS_units_network` | `scripts/neuronal/run.py r5`, `units` (one and two networks) |
-| supporting | `figS_unit_counts_seeds`, `figS_lesion_clamp_seeds`, `figS_mixed_patterns` | `scripts/neuronal/seeds.py` |
+| supporting | `figS_mixed_patterns` | `scripts/neuronal/seeds.py patterns` |
 | supporting | `figS_eye_sweep`, `figS_eye_mu_sweep` | `07_eye_sweep.py --param eye_sd`, `--param eye_mu` |
 | supporting | `figS_decision_frame` | `scripts/transformation/manuscript_figures.py` |
 
@@ -145,7 +144,6 @@ python scripts/08_behavioral.py fig4 --run <run>                      # Fig. 4 (
 python scripts/neuronal/run.py units r5 --run <run>                   # figS_units_network, figS_lesion_networks (a few minutes)
 python scripts/neuronal/seeds.py units  --run <run>                   # Fig. 8
 python scripts/neuronal/seeds.py lesion --run <run>                   # Fig. 9
-python scripts/neuronal/seeds.py figure --run <run>                   # Figs. S1, S2, figS_unit_counts_seeds, figS_lesion_clamp_seeds
 python scripts/neuronal/seeds.py patterns --run <run>                 # figS_mixed_patterns
 ```
 
@@ -161,7 +159,7 @@ python scripts/neuronal/seeds.py patterns --run <run>                 # figS_mix
   `bash scripts/run_all.sh --config configs/<member>.yaml` for each member.
   Panels B and C are always the run's own.
 - The `seeds.py` figures need the 100 seeds of the run. They are drawn from
-  the stored numbers (`seeds.py si` draws only Figs. S1 and S2). For a run that has no seeds yet,
+  the stored numbers. For a run that has no seeds yet,
   `make seeds RUN=<run> N=100` trains and analyses them first (hours).
 
 Figures that do not belong to one run (no `--run`):

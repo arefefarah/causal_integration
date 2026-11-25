@@ -147,17 +147,13 @@ def manuscript_dir(run="flagship"):
 #          B probe trials (signed), C by inferred cause
 #   fig5   variance signature                          04_figures.py
 #   fig6   prior sweep                                 05_prior_sweep.py
-#   fig7   posterior decoding + RF shift               04_figures.py
+#   fig7   posterior decoding, RF shift of MSL and SIL 04_figures.py
 #   fig8   unit classes over 100 seeds                 neuronal/seeds.py units
 #   fig9   class lesions over 100 seeds                neuronal/seeds.py lesion
 #   fig10  the transformation and the causal decision  transformation/manuscript_figures
 #
-#   figS_lesion_seeds        lesion statistics of the seeds       neuronal/seeds.py si
-#   figS_lesion_pairs_seeds  single-unit and pair lesions         neuronal/seeds.py si
 #   figS_lesion_networks     the lesion designs on two networks   neuronal/run.py r5
 #   figS_units_network       example units of one network         neuronal/run.py units
-#   figS_unit_counts_seeds   unit classes per seed                neuronal/seeds.py units
-#   figS_lesion_clamp_seeds  clamp-to-0/1 lesions                 neuronal/seeds.py --extras clamp
 #   figS_mixed_patterns      intermediate units' tuning patterns  neuronal/seeds.py patterns
 #   figS_eye_sweep           the eye-position-spread sweep        07_eye_sweep.py --param eye_sd
 #   figS_eye_mu_sweep        the mean-eye-position sweep          07_eye_sweep.py --param eye_mu
@@ -168,7 +164,7 @@ FIG_TASK = "fig1_task_model_network"
 FIG_SCATTER = "fig2_output_scatter"
 FIG_WEIGHT = "fig3_fusion_weight"
 FIG_BIAS_DISPARITY = "fig4_bias_disparity"
-FIG_HUMP = "fig5_variance_hump"
+FIG_HUMP = "fig5_variance_analysis"
 FIG_SWEEP = "fig6_prior_sweep"
 FIG_DECODING = "fig7_decoding_rf_shift"
 FIG_UNITS = "fig8_units_seeds"
@@ -177,18 +173,13 @@ FIG_TRANSFORMATION = "fig10_transformation_decision"
 FIGURES = (FIG_TASK, FIG_SCATTER, FIG_WEIGHT, FIG_BIAS_DISPARITY, FIG_HUMP,
            FIG_SWEEP, FIG_DECODING, FIG_UNITS, FIG_LESION, FIG_TRANSFORMATION)
 
-FIG_S_LESION_SEEDS = "figS_lesion_seeds"
-FIG_S_LESION_PAIRS = "figS_lesion_pairs_seeds"
 FIG_S_LESION_NETWORKS = "figS_lesion_networks"
 FIG_S_UNITS_NETWORK = "figS_units_network"
-FIG_S_UNIT_COUNTS = "figS_unit_counts_seeds"
-FIG_S_LESION_CLAMP = "figS_lesion_clamp_seeds"
 FIG_S_PATTERNS = "figS_mixed_patterns"
 FIG_S_EYE_SD = "figS_eye_sweep"
 FIG_S_EYE_MU = "figS_eye_mu_sweep"
 FIG_S_DECISION_FRAME = "figS_decision_frame"
-SI_FIGURES = (FIG_S_LESION_SEEDS, FIG_S_LESION_PAIRS, FIG_S_LESION_NETWORKS,
-              FIG_S_UNITS_NETWORK, FIG_S_UNIT_COUNTS, FIG_S_LESION_CLAMP, FIG_S_PATTERNS,
+SI_FIGURES = (FIG_S_LESION_NETWORKS, FIG_S_UNITS_NETWORK, FIG_S_PATTERNS,
               FIG_S_EYE_SD, FIG_S_EYE_MU, FIG_S_DECISION_FRAME)
 
 

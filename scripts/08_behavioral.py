@@ -123,11 +123,13 @@ def bundle(run):
 # split of the run is divided the same way by the network's own implied
 # visual weight (the hybrid read, exactly as 03_analyze computes it): above
 # `threshold` the trial counts as one cause, otherwise as two. The bias of a
-# trial is the pull of the hand estimate from the observer's hand-alone
-# estimate, signed so that it is positive toward the seen hand (the sign of
-# the measured body-frame disparity), in degrees: the quantity of the model
-# figure 12_behavioral_bias, signed toward vision. Error bars: bootstrap 95%
-# CI of the mean.
+# trial is, as in both studies, measured from the true stimulus: the shift of
+# the hand estimate from the TRUE hand position, signed so that it is
+# positive toward the TRUE seen hand, in degrees,
+#     sign(s_vis - s_prop) * (hand estimate - s_prop),
+# for the network and, on the same trials, for the Bayesian observer. It is
+# defined because only trials with two true causes are used (s_vis != s_prop).
+# Error bars: bootstrap 95% CI of the mean.
 #
 # Both studies compare the two groups at the SAME stimulus (Dokka et al.: the
 # object speeds at which the two reports were about equally frequent; Rideaux
@@ -160,13 +162,12 @@ def decision_bias(run=None, threshold=0.5, band=None):
     d, pred = b.d, b.pred
     w, w_hand = hybrid_reads(b, pred)
     i_prop = b.idx("mu_prop")
-    toward = np.sign(d["disparity"])                       # side of the seen hand (measured, body frame)
-    bias = toward * (pred[:, i_prop] - d["seg_prop_mu"])
-    bias_obs = toward * d["post_c1"] * (d["fused_mu"] - d["seg_prop_mu"])
     one = np.where(np.isfinite(w), w, d["post_c1"]) > threshold
     true_disp = d["s_vis"] - d["s_prop"]
-    # the hand estimate's shift from the TRUE hand position toward the TRUE seen position (defined for two causes)
-    bias_true = np.sign(true_disp) * (pred[:, i_prop] - d["s_prop"])
+    toward = np.sign(true_disp)                            # side of the true seen hand
+    obs_prop = d["seg_prop_mu"] + d["post_c1"] * (d["fused_mu"] - d["seg_prop_mu"])   # observer's hand estimate (model averaging)
+    bias = toward * (pred[:, i_prop] - d["s_prop"])
+    bias_obs = toward * (obs_prop - d["s_prop"])
     use = (d["C"] == 2) & (np.abs(true_disp) >= band[0]) & (np.abs(true_disp) < band[1])
 
     def group(mask, values=bias):
@@ -180,8 +181,6 @@ def decision_bias(run=None, threshold=0.5, band=None):
                "true_one_cause_share": float(np.mean(d["C"][mask] == 1)),
                "posterior": float(d["post_c1"][mask].mean()), "weight": float(w[mask].mean())}
         out["abs_true_disparity"] = float(np.abs(true_disp[mask]).mean())
-        out["bias_from_true_hand"] = float(bias_true[mask].mean())
-        out["bias_from_true_hand_ci"] = bootstrap_ci(bias_true[mask])
         return out
 
     one_hand = w_hand > threshold                          # the same split read from the hand channel
@@ -190,7 +189,7 @@ def decision_bias(run=None, threshold=0.5, band=None):
            "trials": f"test trials with two true causes, true positions {band[0]:g} to {band[1]:g} deg apart",
            "band_deg": list(band), "transition_midpoint_deg": midpoint,
            "n_weight_not_finite": int((~np.isfinite(w)).sum()),
-           "bias": "sign(measured disparity) * (network hand estimate - observer's hand-alone estimate), deg",
+           "bias": "sign(true disparity) * (hand estimate - true hand position), deg",
            "one": group(one), "two": group(~one),
            "checks": {"split_on_hand_weight": {"one": group(one_hand), "two": group(~one_hand)},
                       "observer_split_on_own_posterior": {
@@ -215,7 +214,9 @@ def decision_bias(run=None, threshold=0.5, band=None):
                     capsize=3, zorder=3)
         ax.set_xlim(0.3, 2.7)
         ax.set_xticks(x)
-        ax.set_ylim(0, 1.25 * hi.max())
+        ax.set_ylim(min(0.0, 1.25 * lo.min()), 1.25 * hi.max())
+        if lo.min() < 0:
+            ax.axhline(0, lw=0.5, color="gray")
         return finish_panel(ax, "inferred number of causes", "hand bias toward vision (deg)", "", None)
 
     save_figures({f"{K_BIAS}/{K_BIAS}": panel()}, OUT, formats=FORMATS)
@@ -359,13 +360,28 @@ def dokka_probe(run=None, n=4000, seed=0, threshold=0.5):
         ax.set_ylim(0, 1.05)
         return fig
 
-    def pB(ax=None, xmax=None):            # Dokka Fig. 1F, 2C
+    def pB(ax=None, xmax=None, ylim=None, ystep=None):   # Dokka Fig. 1F, 2C
         ax, fig = draw(ax, lambda v: v["bias"], lambda v: v["bias"] - 1.96 * v["bias_sem"],
                        lambda v: v["bias"] + 1.96 * v["bias_sem"], "hand bias (deg)", legend="upper left",
                        xmax=xmax)
         ax.axhline(0, lw=0.5, color="gray")
-        lo, hi = ax.get_ylim()
-        ax.set_ylim(lo, hi + 0.35 * (hi - lo))          # headroom for the legend
+        if ylim is not None:                            # a fixed y axis (PANEL_B_AXES)
+            ax.set_ylim(*ylim)
+            if ystep:
+                ax.set_yticks(np.arange(ylim[0], ylim[1] + 1e-9, ystep))
+            # no headroom on a fixed axis: the key, on two lines so that it stays narrow,
+            # goes to the first corner no curve crosses
+            data = [ln for ln in ax.lines if ln.get_transform() == ax.transData]
+            handles, labels = ax.get_legend_handles_labels()
+            labels = [lab.replace("Bayesian observer", "Bayesian\nobserver") for lab in labels]
+            for loc in ("upper left", "lower right", "upper right", "lower left"):
+                key = ax.legend(handles, labels, fontsize=7, loc=loc, handlelength=1.8,
+                                borderaxespad=0.3, labelspacing=0.3)
+                if not _crosses(ax, key, data):
+                    break
+        else:
+            lo, hi = ax.get_ylim()
+            ax.set_ylim(lo, hi + 0.35 * (hi - lo))      # headroom for the legend
         return fig
 
     def pC(ax=None):                       # Dokka Fig. 1G, 2D
@@ -543,12 +559,16 @@ def kording_positions(b):
 
 
 def _crosses(ax, legend, lines, steps=60):
-    """True when any of `lines` (their markers or the straight segments between
-    them) passes through the box of `legend`."""
+    """True when any of `lines` (their markers, and the straight segments between
+    them when the line is drawn) passes through the box of `legend`."""
     ax.figure.canvas.draw()
     box = legend.get_window_extent().padded(2)
     for line in lines:
         xy = ax.transData.transform(np.asarray(line.get_xydata(), float))
+        if line.get_linestyle() in ("None", "none", "", " "):      # markers only (e.g. error-bar caps)
+            if any(box.contains(*q) for q in xy):
+                return True
+            continue
         for a, b in zip(xy[:-1], xy[1:]):
             t = np.linspace(0.0, 1.0, steps)[:, None]
             pts = a + t * (b - a)
@@ -567,11 +587,13 @@ BIAS_XMAX_DEG = 25.0   # x axis of panel A: 0 to 25 deg of true disparity, whate
 PANEL_A_AXES = {
     "large_bias": {"points": (5.0, 20.0), "ylim": (10.0, 45.0), "ystep": 5.0},
 }
-# Panel B of Fig. 4 (the probe-trial bias curve), by base configuration: only the
-# levels with |true disparity| <= this many deg, on an x axis from -x to x. A
-# configuration not listed shows every level. The model figure dokka_probe is not affected.
-PANEL_B_XMAX = {
-    "large_bias": 50.0,
+# Panel B of Fig. 4 (the probe-trial bias curve), by base configuration. "xmax":
+# only the levels with |true disparity| <= xmax deg, on an x axis from -xmax to
+# xmax; "ylim", "ystep": the y axis (deg) and its tick step. A configuration not
+# listed shows every level on a y axis fitted to the data. The model figure
+# dokka_probe is not affected.
+PANEL_B_AXES = {
+    "large_bias": {"xmax": 50.0, "ylim": (-10.0, 10.0), "ystep": 5.0},
 }
 
 
@@ -708,8 +730,8 @@ def fig4(run=None):
     run = run or RUN
     pA = _PANELS.get((K_BIAS_DISPARITY, run)) or bias_disparity(run)
     pB_full = (_PANELS.get((K_DOKKA, run)) or dokka_probe(run))["B"]
-    xmax_b = PANEL_B_XMAX.get(prior_family(run)[0])
-    pB = (lambda ax=None: pB_full(ax, xmax=xmax_b)) if xmax_b else pB_full
+    axes_b = PANEL_B_AXES.get(prior_family(run)[0])
+    pB = (lambda ax=None: pB_full(ax, **axes_b)) if axes_b else pB_full
     pC = _PANELS.get((K_BIAS, run)) or decision_bias(run)
     figs = {f"{K_FIG4}/{K_FIG4}": manuscript_grid([pA, pB, pC], ncols=3),
             f"{K_FIG4}/A_relative_bias_two_priors": pA(),

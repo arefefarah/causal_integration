@@ -334,9 +334,10 @@ def test_rf_shift_panel_marks_both_reference_frames():
 
 
 def test_manuscript_panels_figure_8_is_decoding_and_rf_shift(tmp_path):
-    """The manuscript's figure 7 is A the posterior decoded by layer, B the RF
-    shift gains, two wide cells in one 7.5 x 2.5 in row; it is skipped
-    cleanly when the run has no decoding or no RF sweep."""
+    """The manuscript's figure 7 is A the posterior decoded by layer, B and C
+    the RF shift gains of the MSL and of the SIL units, three standard cells
+    in one 7.5 x 2.5 in row, B and C on the same axes; it is skipped cleanly
+    when the run has no decoding or no RF sweep of either layer."""
     from matplotlib import pyplot as plt
 
     from cmsi.viz import results
@@ -352,7 +353,8 @@ def test_manuscript_panels_figure_8_is_decoding_and_rf_shift(tmp_path):
     saved = {"bias_centres": centres, "bias_net": np.sin(centres / 8),
              "bias_centres_opt": centres, "bias_opt": np.sin(centres / 8),
              "hybrid_flags_vis": np.where(post > 0.5, 0, 1),
-             "rf_shift_gain": rng.normal(0, 0.3, 64)}
+             "rf_shift_gain": rng.normal(0, 0.3, 64),
+             "rf_shift_gain_sil": rng.normal(0.2, 0.4, 64)}
     metrics = {"weight_regression_vis": {"slope": 0.97, "intercept": 0.0,
                                          "slope_ci95": [0.96, 0.98]},
                "post_c1_decoding_r2": {"layer0": 0.9, "layer1": 0.97},
@@ -362,12 +364,22 @@ def test_manuscript_panels_figure_8_is_decoding_and_rf_shift(tmp_path):
                                      w, w, saved, metrics)
     keys = {k for k in figs if k.startswith(results.FIG_DECODING)}
     assert keys == {f"{results.FIG_DECODING}/A_decoding", f"{results.FIG_DECODING}/B_rf_shift",
+                    f"{results.FIG_DECODING}/C_rf_shift_sil",
                     f"{results.FIG_DECODING}/{results.FIG_DECODING}"}
     row = figs[f"{results.FIG_DECODING}/{results.FIG_DECODING}"]
     assert tuple(row.get_size_inches()) == (7.5, 2.5)
     assert [ax.get_title()[:22] for ax in row.axes] == [
-        "where the causal poste", "reference frame of MSL"]
-    assert [t.get_text() for ax in row.axes for t in ax.texts if t.get_text() in "AB"] == ["A", "B"]
+        "where the posterior is", "MSL reference frame, m", "SIL reference frame, m"]
+    assert [t.get_text() for ax in row.axes for t in ax.texts
+            if t.get_text() in ("A", "B", "C")] == ["A", "B", "C"]
+    m = results.PANEL_MARGIN
+    for i, ax in enumerate(row.axes):                       # three standard cells
+        assert abs(ax.get_position().x0 * 7.5 - (2.5 * i + m["left"])) < 1e-6
+    assert row.axes[1].get_xlim() == row.axes[2].get_xlim()    # B and C share their axes
+    assert row.axes[1].get_ylim() == row.axes[2].get_ylim()
+    for ax in row.axes[1:]:                     # legend on a white ground, over the zero line
+        legend = ax.get_legend()
+        assert legend.get_frame_on() and legend.get_frame().get_facecolor() == (1.0, 1.0, 1.0, 1.0)
     F = results.FIG_DECODING
     paths = save_figures({f"{F}/{F}": row}, tmp_path, formats=("svg", "png"))
     assert all(p.parent == tmp_path / F for p in paths)
@@ -377,6 +389,14 @@ def test_manuscript_panels_figure_8_is_decoding_and_rf_shift(tmp_path):
     assert tuple(sorted(set(re.findall(r"font-size: ?([\d.]+)px", text)))) == ("12", "8", "9")
     for fig in figs.values():
         plt.close(fig)
+    # no SIL sweep -> no figure 7
+    sil = saved.pop("rf_shift_gain_sil")
+    figs = results.manuscript_panels(pred, d, names, {"disparity_grid": centres.tolist()},
+                                     w, w, saved, metrics)
+    assert not any(k.startswith(results.FIG_DECODING) for k in figs)
+    for fig in figs.values():
+        plt.close(fig)
+    saved["rf_shift_gain_sil"] = sil
     # no decoding in metrics -> no figure 7, nothing else lost
     metrics.pop("post_c1_decoding_r2")
     figs = results.manuscript_panels(pred, d, names, {"disparity_grid": centres.tolist()},
@@ -503,8 +523,9 @@ def test_wide_cell_shares_margins_and_saves_into_its_folder(tmp_path):
 
 def test_sweep_manuscript_figure_is_two_wide_cells(tmp_path):
     """A + B (CELL_WIDE each) in one row: 7.5 x 2.5 in, both axes on the
-    standard margins and height, the colourbar inside A's cell, fonts
-    {8, 9, 12}, and the file in its own folder under the manuscript dir."""
+    standard margins and height, B's axes square with its legend beside them
+    inside the figure, the colourbar inside A's cell, fonts {8, 9, 12}, and
+    the file in its own folder under the manuscript dir."""
     from matplotlib import pyplot as plt
 
     from cmsi.viz import manuscript, prior_sweep
@@ -531,6 +552,11 @@ def test_sweep_manuscript_figure_is_two_wide_cells(tmp_path):
         assert abs(pos.y0 * H - m["bottom"]) < 1e-6
         assert abs(pos.height * H - (2.5 - m["bottom"] - m["top"])) < 1e-6
     assert cax.get_position().x1 * W < 3.75 - m["right"] + 1e-6      # colourbar inside A's cell
+    pB = axB.get_position()
+    assert abs(pB.width * W - pB.height * H) < 1e-6                  # B is square
+    fig.canvas.draw()
+    leg = axB.get_legend().get_window_extent(fig.canvas.get_renderer())
+    assert leg.x0 / fig.dpi > pB.x1 * W and leg.x1 / fig.dpi < W       # beside B, inside the figure
     letters = [t.get_text() for ax in (axA, axB) for t in ax.texts]
     assert letters == ["A", "B"]
     F = prior_sweep.FOLDER
@@ -540,6 +566,35 @@ def test_sweep_manuscript_figure_is_two_wide_cells(tmp_path):
     assert tuple(sorted(set(re.findall(r"font-size: ?([\d.]+)px", text)))) == ("12", "8", "9")
     assert "$" not in text.replace("$", "")  # no stray mathtext markup survives into the file
     plt.close(fig)
+
+
+def test_sweep_panel_b_error_bars_are_95ci_in_front():
+    """Panel B's error bars are the 95 % confidence interval of each mean
+    over networks, t(0.975, n - 1) x SEM, drawn in front of the dots."""
+    from matplotlib import pyplot as plt
+    from matplotlib.collections import LineCollection, PathCollection
+    from scipy import stats
+
+    from cmsi.viz import prior_sweep
+    rows = [{"p_common": p, "midpoint_net": 12 * p + 0.5, "midpoint_opt": 12 * p,
+             "midpoint_net_sem": 0.05, "n_seeds": 3} for p in (0.2, 0.5, 0.8)]
+    fig = prior_sweep.manuscript_figure(rows, {})
+    axB = fig.axes[1]
+    bars = [c for c in axB.collections if isinstance(c, LineCollection)]
+    dots = [c for c in axB.collections if isinstance(c, PathCollection)]
+    assert len(bars) == 1 and len(dots) == 3
+    half = stats.t.ppf(0.975, 2) * 0.05
+    for seg in bars[0].get_segments():
+        assert abs(abs(seg[1][1] - seg[0][1]) - 2 * half) < 1e-9
+    assert bars[0].get_zorder() > max(d.get_zorder() for d in dots)
+    # one network per prior: no interval to show
+    for r in rows:
+        r["n_seeds"] = 1
+    fig2 = prior_sweep.manuscript_figure(rows, {})
+    assert not [c for c in fig2.axes[1].collections if isinstance(c, LineCollection)]
+    plt.close(fig)
+    plt.close(fig2)
+
 
 def test_manuscript_dir_protects_the_flagship_figures():
     from cmsi.utils.paths import RESULTS

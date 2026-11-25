@@ -341,7 +341,8 @@ def main(args):
 
     draw(out, agg, curves)
     if len(args.seeds) > 1:
-        print(f"error bars are across-seed SEM over {len(args.seeds)} seeds")
+        print(f"midpoint error bars over {len(args.seeds)} seeds: SEM in the model figure, "
+              "the 95% confidence interval in the manuscript figure")
     else:
         print("single seed: error bars are the within-run 95% CI. Run with "
               "--seeds 0 1 2 to get across-seed error bars.")
