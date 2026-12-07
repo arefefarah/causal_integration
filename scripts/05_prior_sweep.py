@@ -1,32 +1,9 @@
-"""Stage 5 -- the cross-prior experiment (design SS9.3, satellites).
+"""Stage 5 -- the cross-prior experiment
 
     python scripts/05_prior_sweep.py --priors 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9
     python scripts/05_prior_sweep.py --control pcommon1        # sigma_out source
     python scripts/05_prior_sweep.py --replot                  # redraw, reported priors only
 
-The reported priors are 0.2 to 0.9 (PRIORS below). The stored sweep also has
-p_common = 0.1; its rows are in sweep.json, but it is not reported: at that prior the posterior exceeds one half on 2 % of trials,
-so the transition midpoint is an extrapolation rather than a disparity any
-trial has. `--replot` therefore draws the reported priors only, unless
-`--priors` names others.
-
-Trains one network per value of p_common, changing ONLY the Bernoulli constant
--- same seed, same encoders, same sigma ranges, same architecture -- and asks
-whether the causal weighting each network implements shifts with its prior in
-the way Bayes says it must.
-
-This is a parametric test of the Bayesian interpretation, not a demonstration
-that the prior is discovered from nothing: the prior is of course present in
-each network's training targets. What is non-trivial is that a network trained
-only on four model-averaged numbers, with no explicit causal read-out, ends up
-implementing a fusion-vs-segregation trade-off whose *quantitative* dependence
-on the prior matches the analytical posterior. A disparity heuristic or any
-fixed-weight scheme would not produce that dependence.
-
-Writes:
-    results/prior_sweep/sweep.json    per-prior statistics
-    results/prior_sweep/curves.npz    per-prior weight-vs-disparity curves
-    results/prior_sweep/figures/      the manuscript figure
 """
 
 import argparse
@@ -43,33 +20,15 @@ from cmsi.models import hidden_activations, predict, train
 from cmsi.utils import load_config, load_json, run_dir, save_json, tweak
 from cmsi.utils.paths import RESULTS
 
-# Bin centres for the weight-vs-disparity curve. Deliberately COARSE near
-# zero: there the two hypotheses nearly coincide, Delta collapses, and a narrow
-# bin cannot identify a weight -- a fine grid there produces a spike that is an
-# artefact of the estimator rather than anything the network does.
 GRID = np.array([-30, -24, -19, -15, -12, -9, -6, -3.5, -1.5,
                  1.5, 3.5, 6, 9, 12, 15, 19, 24, 30], float)
 
-# Guards on the per-bin weight (analysis.binned_weight: the mean of the
-# per-trial implied weight in the bin, with its standard error).
-#
-# MIN_COUNT is a floor on how few trials a bin mean may rest on. It is
-# deliberately low: at a high prior the far-disparity bins hold few trials,
-# and dropping them on count alone punched holes in curves that were
-# perfectly well measured. MAX_SE drops a bin whose mean is too uncertain to
-# draw; the implied weight is read on every trial (the hybrid read has no
-# blind spot at zero disparity), so on this grid it rarely fires.
 MIN_COUNT = 25
 MAX_SE = 0.05
 
 
 def _on_grid(grid, centres, values):
     """Map per-bin values onto the full grid, NaN where the bin was dropped.
-
-    Plotting on the full grid is what makes a dropped bin read as a GAP rather
-    than as a straight line joining the two bins either side of it -- at high
-    priors most far-disparity bins are too sparse to keep, and connecting
-    across them invents a transition that was never measured.
     """
     import numpy as _np
     out = _np.full(len(grid), _np.nan)
@@ -163,12 +122,6 @@ SUMMARY_KEYS = ("midpoint_net", "midpoint_opt", "posreg_slope_vis",
 def aggregate(rows):
     """Collapse per-(prior, seed) rows to one row per prior, mean +- SEM.
 
-    With several seeds the across-seed SEM is the uncertainty that matters for
-    the figure: the within-run confidence interval on a regression slope says
-    how well that ONE network's behaviour is pinned down, not how much the
-    result would move if the network were retrained. Only the second answers
-    "is the deviation from Bayes-optimal a property of the model or of the
-    run?", which is the question the error bars on the figure are there for.
     """
     by_prior = {}
     for r in rows:
@@ -225,7 +178,7 @@ def rebin(curves, min_count=MIN_COUNT, max_se=MAX_SE):
     without touching the trained networks.
 
     Curves without per-trial weights (a sweep written before the hybrid
-    read) are left exactly as they were, and said so.
+    read) are left exactly as they were.
     """
     keys = sorted({k.rsplit("_t_disparity", 1)[0]
                    for k in curves if k.endswith("_t_disparity")})
@@ -265,8 +218,7 @@ def draw(out, agg, curves):
 def replot(min_count=None, max_se=None, priors=None):
     """Redraw from results/prior_sweep/sweep.json + curves.npz. Accepts both
     the current file layout (`aggregated`) and the single-seed one (`rows`).
-    Only the priors in `priors` (default PRIORS, the reported set) are drawn;
-    the stored file may hold more."""
+    """
     out = RESULTS / "prior_sweep"
     sweep = load_json(out / "sweep.json")
     agg = sweep.get("aggregated") or aggregate(sweep["rows"])
@@ -383,5 +335,5 @@ if __name__ == "__main__":
         a.seeds = [a.seed]
     if a.config is None:
         from cmsi.utils.paths import CONFIGS
-        a.config = str(CONFIGS / "flagship.yaml")
+        a.config = str(CONFIGS / "main.yaml")
     main(a)

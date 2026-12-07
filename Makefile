@@ -4,11 +4,11 @@
 # environment first.
 
 .DEFAULT_GOAL := help
-.PHONY: help setup test lint format calibrate data train analyze figures behavioral neuronal seeds transformation all quick sweep eye_sweep clean clean-runs
+.PHONY: help setup test lint format data train analyze figures behavioral neuronal seeds transformation all quick sweep eye_sweep clean clean-runs
 
 RUN    ?= baseline
 DATA   ?= main
-CONFIG ?= configs/flagship.yaml
+CONFIG ?= configs/main.yaml
 PRIORS ?= 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9
 SEEDS  ?= 0
 EYE_PARAM  ?= eye_sd
@@ -32,9 +32,6 @@ lint:  ## check style and imports
 
 format:  ## fix what ruff can fix automatically
 	poetry run ruff check --fix .
-
-calibrate:  ## SS8 pre-training calibration gate for CONFIG
-	poetry run python scripts/00_calibrate.py --config $(CONFIG)
 
 data:  ## generate the main dataset and the always-fuse twin
 	poetry run python scripts/01_generate_data.py --config $(CONFIG) --name $(DATA)
@@ -76,11 +73,9 @@ eye_sweep:  ## the eye sweep (figS_eye_sweep): the flagship with one eye lever c
 	poetry run python scripts/07_eye_sweep.py \
 		--param $(EYE_PARAM) --levels $(EYE_LEVELS) --seeds $(SEEDS) --twin --control pcommon1
 
-transformation:  ## the transformation-to-decision analyses on the stored and level networks, and Fig. 10 (train the levels first: scripts/transformation/train_levels.py)
+transformation:  ## the transformation-to-decision analyses on the main network, its 99 seeds and the level networks, and Fig. 10 (train the levels first: scripts/transformation/train_levels.py)
 	poetry run python scripts/transformation/run_stored.py
 	poetry run python scripts/transformation/run_levels.py
-	poetry run python scripts/transformation/frames_by_k.py
-	poetry run python scripts/transformation/report_tables.py
 	poetry run python scripts/transformation/manuscript_figures.py
 
 clean:  ## remove caches and compiled files

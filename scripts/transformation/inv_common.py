@@ -1,14 +1,3 @@
-"""Shared pieces of the transformation-to-causality analyses.
-
-Imports the repo's `cmsi` package and `scripts/neuronal/npmodel.py` unchanged
-and writes only under results/transformation_investigation/ and
-data/transformation_investigation/; nothing in results/<run>/ is touched.
-
-Layout it reads and writes:
-    results/<run>/                       the stored flagship, twin and seeds (as in the repo)
-    results/transformation_investigation/runs/<name>/{model.pt, config.yaml, dataset.txt}
-    data/transformation_investigation/<dataset>.npz   slim datasets (X float32, no X_clean)
-"""
 
 import json
 import sys
@@ -54,6 +43,7 @@ from cmsi.utils.io import load_dataset  # noqa: E402
 CLASS_COLORS = {"congruent": "#1f77b4", "opposite": "#d62728", "mixed": "#ccbb44"}
 NEAR, FAR = 2.0, 15.0            # fusion |d| <= NEAR, segregation |d| >= FAR (as in the repo)
 TRUE_NEAR = 2.0                  # "truly common-cause" trials: |s_vis - s_prop| <= TRUE_NEAR
+EXCLUDED_LEVELS = {("eye_noise", 1000.0)}
 
 
 # --------------------------------------------------------------------------- #
@@ -128,15 +118,10 @@ def slim_dataset(d):
 # --------------------------------------------------------------------------- #
 # observers
 # --------------------------------------------------------------------------- #
-def observer_on(trials, gen, x_eye=None, sig2_eye=None, eye_known=False):
+def observer_on(trials, gen, x_eye=None, sig2_eye=None):
     """The repo's observer on a trial dict, optionally with a replaced eye
-    signal (x_eye, sig2_eye) or with the TRUE eye position (eye_known=True:
-    x_eye := eye, sig2_eye := 1e-9, i.e. var_eye -> 0, t_err -> 0 -- the
-    transformation-free observer R1). Returns the observer dict."""
+    signal (x_eye, sig2_eye). Returns the observer dict."""
     t = dict(trials)
-    if eye_known:
-        t["x_eye"] = np.asarray(trials["eye"], float)
-        t["sig2_eye"] = np.full(len(t["x_eye"]), 1e-9)
     if x_eye is not None:
         t["x_eye"] = np.asarray(x_eye, float)
     if sig2_eye is not None:

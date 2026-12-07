@@ -1,27 +1,3 @@
-"""Which units does a read-out of the network's own causal decision lean on?
-
-The network has no decision unit, so we give it one after the fact, in the
-manner of the causal-inference units of Rideaux et al. (2021, Fig. 4B): every
-test trial is labelled by the network's own behaviour, as in the
-decision-bias analysis (Fig. 4C) — 'fused' when its implied visual weight is
-above 0.5 (the observer's posterior stands in where the weight cannot be
-computed), 'segregated' otherwise — and a logistic read-out is fitted from the
-multisensory layer (MSL) to that label. Each unit's activity is z-scored over
-the test trials first, so the read-out weights are comparable across units.
-The weight of a unit towards 'fused' is its coefficient; towards
-'segregated' it is the same number with the opposite sign (two classes).
-
-Two fits: on every test trial, and on the trials of the transition band only
-(|disparity| between BAND[0] and BAND[1] degrees), where both labels occur at
-the same disparities, so that the read-out cannot rely on disparity alone.
-
-    python scripts/neuronal/decision_weights.py                 # main network
-    python scripts/neuronal/decision_weights.py --runs flagship flagship_s1 ...   # several
-
-Output: results/<run>/figures/model/neuronal_level_analysis/decision_weights/
-(figure, panels, numbers.json; with several runs, the pooled figure too).
-Torch-free (npmodel.py).
-"""
 
 import json
 import sys

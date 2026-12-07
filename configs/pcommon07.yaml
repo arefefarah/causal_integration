@@ -1,5 +1,5 @@
 # SATELLITE p_common = 0.7 (design SS9.3). Only the Bernoulli constant differs
-# from configs/flagship.yaml -- same seed, same ranges.
+# from configs/main.yaml -- same seed, same ranges.
 #
 # Units: positions in degrees, variances in deg^2.
 
@@ -67,12 +67,6 @@ training:
 # ANALYSIS
 # --------------------------------------------------------------------------- #
 analysis:
-  # Bin centres of the disparity curves (figures 03/04/05/12, manuscript Fig. 3A/C,
-  # the conditioned-bias flag); trials go to the nearest centre.
-  # 2-deg steps across the transition (|d| < 12 holds 80 % of the trials on this
-  # domain, 99 % lie below 34 deg), ending at +-30 so no bin rests on a few dozen
-  # trials. The analysis block is not a training parameter -- 03_analyze.py
-  # --config applies a change to an existing run without retraining.
   disparity_grid: [-30, -20, -15, -12, -10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10, 12, 15, 20, 30]
   reliability_levels: [1.0, 1.1, 1.2]   # must lie inside sigma2_vis_range; with this
                                         # range figure 05's levels differ by little

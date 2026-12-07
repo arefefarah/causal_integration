@@ -1,50 +1,5 @@
 """Stage 8 -- behavioral analyses of one trained network: what its hand
-estimate does, read from the network's outputs alone (no unit is looked at),
-as figures under
-
-    results/<run>/figures/model/behavioral_analysis/<figure>/
-
-one folder per figure (the composed figure named as its folder and copied flat
-beside it, its panels, a numbers.json). The paper's Fig. 4 is also written to
-the run's manuscript folder (results/manuscript/ for the flagship,
-results/manuscript_<run>/ otherwise) as fig4_bias_disparity; no other
-analysis of this script writes there. Torch-free (scripts/neuronal/npmodel.py runs the network
-in numpy); house style (cmsi.viz.style / manuscript); png, tif and svg.
-
-    python scripts/08_behavioral.py fig4             the paper's Fig. 4, three panels: A the relative bias
-                                                     against true disparity at two priors (bias-disparity),
-                                                     B the hand bias against signed true disparity on probe
-                                                     trials (panel B of dokka-probe), C the hand bias by
-                                                     inferred cause (decision-bias). Runs the three analyses, which
-                                                     also write their own folders
-    python scripts/08_behavioral.py bias-disparity   relative bias against true disparity (Körding et al. 2007,
-                                                     Fig. 2e) at two priors (0.3, 0.5) of the run's own
-                                                     configuration (see prior-configs): the hand report's
-                                                     shift from the TRUE hand position over the true distance, on
-                                                     probe trials of fixed pairs (nine positions, 2.5 deg apart
-                                                     for the main network)
-    python scripts/08_behavioral.py decision-bias    hand bias toward vision by the cause the network inferred
-                                                     (implied visual weight above or below 0.5), as a bar plot
-                                                     (Dokka et al. 2019, Fig. 4C; Rideaux et al. 2021,
-                                                     Fig. 2D-E), on the test trials with a matched stimulus:
-                                                     two true causes, a true distance within 40% of the run's
-                                                     transition midpoint (3 to 7 deg for the main network).
-                                                     Panel C of the paper's Fig. 4;
-    python scripts/08_behavioral.py dokka-probe      the three curves of Dokka et al. (2019, Fig. 1E-G, 2A, C, D)
-                                                     on probe trials of fixed TRUE disparities: share of trials
-                                                     inferred as one cause, bias of the hand estimate from the
-                                                     true hand position, and its SD over trials (dokka_probe/,
-                                                     a model figure, no manuscript copy)
-    python scripts/08_behavioral.py prior-configs    write the config files of the run's prior family (the
-                                                     run's config with p_common 0.3, 0.5) that are
-                                                     missing, and say which members still have to be trained;
-                                                     panel A of Fig. 4 draws these networks
-    python scripts/08_behavioral.py all              every analysis above except prior-configs (the default)
-    python scripts/08_behavioral.py --run large_bias fig4      another configuration
-
-Option: --run <name> (default flagship).
-
-The unit-level analyses (units, r5) are in scripts/neuronal/run.py.
+estimate does, read from the network's outputs
 """
 
 import sys
@@ -63,17 +18,12 @@ from npmodel import ROOT  # noqa: E402  (the repository root)
 
 _BUNDLES = {}
 
-# Per-run folders are named by content (like the run's other model figures);
-# the paper name (FIG_BIAS_DISPARITY in viz/manuscript.py) is used only for
-# the copy of Fig. 4 in the run's manuscript folder. The composed figure in
-# each folder is named as the folder, so `save_figures` also drops a flat png
-# copy beside it.
 K_BIAS = "decision_bias"                     # the hand bias by inferred cause, matched trials: panel C of the paper's Fig. 4
 K_DOKKA = "dokka_probe"                      # Dokka et al. (2019) Fig. 1E-G on probe trials; model figure only
 K_BIAS_DISPARITY = "bias_disparity"   # relative bias against true disparity (Körding et al. 2007, Fig. 2e); panel A of the paper's Fig. 4
 K_FIG4 = "bias_three_panels"          # the paper's Fig. 4: bias_disparity, panel B of dokka_probe and decision_bias
 PAPER = {K_FIG4: FIG_BIAS_DISPARITY}
-_PANELS = {}   # (analysis key, run) -> the panel callables of an analysis already run in this process (used by fig4)
+_PANELS = {}
 
 
 def out_dir(run="flagship"):
@@ -97,10 +47,6 @@ def configure(run="flagship"):
 
 
 def save_all(figs, key):
-    """Every figure of one analysis -> OUT/<key>/ (panels, the composed
-    figure named `key`, numbers alongside); the composed figure also -> the
-    run's manuscript folder under its paper name (PAPER), flat copy
-    included, so the manuscript folder holds it like every other figure."""
     paper = PAPER[key]
     save_figures({f"{paper}/{paper}": figs[f"{key}/{key}"]}, MDIR, formats=FORMATS, close=False)
     save_figures(figs, OUT, formats=FORMATS)
@@ -112,36 +58,6 @@ def bundle(run):
         _BUNDLES[run] = Bundle(run)
     return _BUNDLES[run]
 
-
-# --------------------------------------------------------------------------- #
-# decision-bias: the hand bias by inferred cause, on the test trials (Fig. 4C)
-# --------------------------------------------------------------------------- #
-# Dokka et al. (2019, Fig. 4C) split their trials by the reported percept
-# (object stationary or moving) and Rideaux et al. (2021, Fig. 2D-E) by the
-# number of events their network reported (decision unit above or below 0.5),
-# and compared the mean bias of the two groups in a bar plot. Here the test
-# split of the run is divided the same way by the network's own implied
-# visual weight (the hybrid read, exactly as 03_analyze computes it): above
-# `threshold` the trial counts as one cause, otherwise as two. The bias of a
-# trial is, as in both studies, measured from the true stimulus: the shift of
-# the hand estimate from the TRUE hand position, signed so that it is
-# positive toward the TRUE seen hand, in degrees,
-#     sign(s_vis - s_prop) * (hand estimate - s_prop),
-# for the network and, on the same trials, for the Bayesian observer. It is
-# defined because only trials with two true causes are used (s_vis != s_prop).
-# Error bars: bootstrap 95% CI of the mean.
-#
-# Both studies compare the two groups at the SAME stimulus (Dokka et al.: the
-# object speeds at which the two reports were about equally frequent; Rideaux
-# et al.: cues on the decision boundary). This analysis does the same on the
-# test split: only trials with two true causes whose true
-# positions are `band` deg apart. The band has to lie around the run's OWN
-# transition midpoint, where about half the trials fall on each side of the
-# threshold: below the midpoint most trials count as one cause and the few
-# two-cause trials are those whose noise widened the disparity, so their pull
-# is the larger one and the bars reverse. By default the band is therefore
-# 0.6 to 1.4 times the run's fitted midpoint (metrics.json, `transition`),
-# rounded to 0.5 deg: 3 to 7 deg for the main network (midpoint 4.92 deg).
 def matched_band(b, rel=(0.6, 1.4)):
     """The band of true distances around the run's transition midpoint (deg)."""
     try:
@@ -225,37 +141,6 @@ def decision_bias(run=None, threshold=0.5, band=None):
     return panel
 
 
-# --------------------------------------------------------------------------- #
-# dokka-probe: the three curves of Dokka et al. (2019), Fig. 1E-G, on probe trials
-# --------------------------------------------------------------------------- #
-# Dokka et al. fixed the conflict (the object's speed in the world, both
-# directions), repeated each level over many trials and reported, against the
-# signed speed: the proportion of "object stationary" reports (Fig. 1E, 2A),
-# the bias of perceived heading (1F, 2C) and the heading discrimination
-# threshold (1G, 2D), the last two read from a psychometric function fitted
-# to left/right choices. Here the conflict is the TRUE disparity between the
-# seen and the felt hand, fixed per level:
-#
-#   felt hand at the prior mean (mu0), so that the hand-alone estimate has no
-#     pull toward the prior and the bias can return to zero at large disparities;
-#   seen hand at mu0 + D; eyes at their mean (eye_mu); the three noise
-#     variances at the middle of their training ranges;
-#   n trials per level, each with its own measurement noise and Poisson spikes;
-#     the same noisy measurements go to the network and to the observer.
-#
-# The network gives a continuous estimate, not a choice, so no psychometric
-# function is fitted: per level
-#   A  the share of trials with the implied visual weight above 0.5 (inferred
-#      one cause, as in Fig. 4C); for the observer, its posterior above 0.5;
-#   B  the mean of (hand estimate - true hand position), deg, signed;
-#   C  the SD over trials of the hand estimate, deg (what a psychometric
-#      function's width measures).
-# The levels follow the run's own transition midpoint (multiples PROBE_MULT of
-# it, rounded to 0.5 deg, both signs, and 0), because the curve's peak sits
-# near the midpoint and a fixed grid would miss it in another configuration.
-# A level is dropped when it lies outside what the network was trained on:
-# beyond 3 sd of the position prior, or with the seen hand within 3 sd of
-# visual noise of the edge of the reliably encoded visual field.
 PROBE_MULT = (0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 6.0)
 
 
@@ -397,31 +282,10 @@ def dokka_probe(run=None, n=4000, seed=0, threshold=0.5):
     return _PANELS[(K_DOKKA, run)]
 
 
-# --------------------------------------------------------------------------- #
-# bias-disparity: the relative bias of Körding et al. (2007), Fig. 2e, on probe trials
-# --------------------------------------------------------------------------- #
-# Their measure is the shift of the reported position of one cue from its TRUE
-# position, as a fraction of the true distance to the other cue,
-# (s_A_hat - s_A) / (s_V - s_A), averaged over repeated noisy trials of fixed
-# stimulus pairs and pooled over pairs at the same distance. Here the sound is
-# the hand and the flash is the seen object: (y_hand - s_p) / (s_v - s_p). The
-# network never sees s_p or s_v; it sees spike counts of noisy measurements of
-# them. The bias curve of the model figure 12_behavioral_bias is a different
-# quantity: the pull from the hand-alone ESTIMATE, in degrees, against the
-# MEASURED disparity.
 REFERENCES = ("network", "observer", "fused", "segregated")
 
 
 def _probe_pairs(b, pairs, n, rng):
-    """n noisy trials of each (s_p, s_v) pair of true positions, with the eyes
-    at their mean (0 deg in the main network and its satellites, where the
-    retinal and the body-frame position then coincide) and
-    the three noise variances at the middle of their training ranges. Returns
-    per pair the mean shift of the hand
-    report from the true hand position, est - s_p, and its SEM over trials,
-    for the network and three references: the Bayesian observer (model
-    averaging), always fuse (the fused estimate) and never fuse (the
-    hand-alone estimate)."""
     from cmsi.data.generative import observer
     from common import encode, mid_sigmas
     gen, enc, encoders = b.cfg["generative"], b.cfg["encoding"], b.d_full["encoders"]
@@ -450,9 +314,7 @@ def _probe_pairs(b, pairs, n, rng):
 
 def _pool_by_distance(rows):
     """Körding's average: per pair the relative bias, (mean shift) / (s_v - s_p),
-    which is positive when the report moves toward vision on either side;
-    pairs at the same distance averaged with equal weight. Also the shift
-    toward vision in degrees (the shift times the sign of the disparity)."""
+    which is positive when the report moves toward vision on either side"""
     out = []
     for D in sorted({abs(r["disparity"]) for r in rows}):
         sel = [r for r in rows if abs(r["disparity"]) == D]
@@ -471,9 +333,7 @@ def _pool_by_distance(rows):
 
 
 def _test_split_check(b, edges=(2.5, 5, 7.5, 10, 12.5, 15, 20, 25, 30)):
-    """The same measure on the stored test trials, binned by the true distance
-    (random positions and eye positions instead of fixed pairs): a check on
-    the probe design, not part of the figure."""
+
     d = b.d
     D = d["s_vis"] - d["s_prop"]
     shifts = {"network": b.pred[:, b.idx("mu_prop")] - d["s_prop"], "observer": d["mu_prop"] - d["s_prop"]}
@@ -489,19 +349,10 @@ def _test_split_check(b, edges=(2.5, 5, 7.5, 10, 12.5, 15, 20, 25, 30)):
     return out
 
 
-# Panel A is drawn at these priors, always in the configuration of the run
-# asked for: the run's config with only p_common changed.
 PRIOR_FAMILY = (0.3, 0.5)
 
 
 def prior_family(run):
-    """(base, [(p_common, run name)]) for the priors PRIOR_FAMILY of `run`'s configuration.
-
-    Main configuration (flagship, pcommonNN): flagship is p = 0.5, p = 0.3 is
-    pcommon03. Any other configuration `base` (a run named base or base_pNN):
-    the member at the base config's own p_common is `base`, the others are
-    base_p03 and base_p05. A member's config
-    is its base's with only p_common changed (`prior-configs` writes them)."""
     import re
     import yaml
     if run == "flagship" or re.fullmatch(r"pcommon\d+", run):
@@ -522,9 +373,6 @@ def _trained(r):
 
 
 def prior_configs(run=None):
-    """Write the config files of the missing members of `run`'s prior family:
-    configs/<member>.yaml = configs/<base>.yaml with ONLY the p_common line
-    changed. Existing files are never overwritten. Prints what to train."""
     import re
     run = run or RUN
     base, members = prior_family(run)
@@ -544,7 +392,7 @@ def prior_configs(run=None):
         print(f"   p = {q:g}: {r}: {state}")
 
 
-def kording_positions(b):
+def _positions(b):
     """The nine probe positions of run `b` (deg): the prior mean and 0.25,
     0.5, 0.75 and 1 prior sd on either side. For the main network and its
     satellites (prior mean 0, sd 10 deg) these are -10 to 10 deg in 2.5 deg
@@ -599,21 +447,7 @@ PANEL_B_AXES = {
 
 def bias_disparity(run=None, n=4000, seed=0, runs=None):
     """Körding et al. (2007), Fig. 2e: the relative bias of the hand report
-    toward vision on probe trials of fixed pairs of true positions (the nine
-    positions of `kording_positions`, every pair of different positions), n
-    noisy trials per pair, for each network and its Bayesian observer on the
-    same trials. The networks are the priors of PRIOR_FAMILY (0.3, 0.5) in the
-    configuration of `run` (`prior_family`), i.e. the run's config with only
-    p_common changed; a member that is not trained yet is left out and named
-    with the command that trains it. Every network gets the same noise draws
-    (the same seed), so the curves differ only by the network, and each
-    network is compared with its own observer. The always-fuse and never-fuse
-    values are kept in numbers.json but not drawn. Output goes to the folder
-    of `run` (the main network by default).
-
-    The x axis runs from 0 to BIAS_XMAX_DEG = 25 deg, ticks every 5 deg;
-    distances beyond it are left out of the panel and kept in numbers.json.
-    PANEL_A_AXES sets the points drawn and the y axis per configuration."""
+    toward vision on probe trials of fixed pairs of true positions"""
     run = run or RUN
     from common import mid_sigmas
     if runs is None:
@@ -633,7 +467,7 @@ def bias_disparity(run=None, n=4000, seed=0, runs=None):
            "runs": {}}
     for r in runs:
         b = bundle(r)
-        positions = kording_positions(b)
+        positions = _positions(b)
         grid = [(s_p, s_v) for s_p in positions for s_v in positions if s_v != s_p]
         rows = _probe_pairs(b, grid, n, np.random.default_rng(seed))
         res["runs"][r] = {"p_common": b.p_common, "visual_field": b.cfg["encoding"]["visual_field"],

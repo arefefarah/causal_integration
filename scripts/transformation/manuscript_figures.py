@@ -2,7 +2,7 @@
 composed on the manuscript's standard panel (cmsi.viz.manuscript) and saved
 under results/manuscript/, where the paper's figures live:
 
-    fig10_transformation_decision   2 x 3   the transformation's uncertainty (A-C) and error (D-F)
+    fig10_transformation_decision   2 x 2   the transformation's uncertainty (A-C) and error (D)
                                             enter the causal decision as Bayes prescribes
     figS_decision_frame             2 x 2   the decision is made after the transformation (A, B),
                                             with the Bayesian eye gain (C), by units in the
@@ -10,8 +10,7 @@ under results/manuscript/, where the paper's figures live:
 
     python scripts/transformation/manuscript_figures.py
 
-Reads results/transformation_investigation/{stored,levels} (run_stored.py,
-run_levels.py, frames_by_k.py). Panel code follows figures.py; only the
+Reads results/transformation_investigation/{stored,levels}  Panel code follows figures.py; only the
 selection, the labels and the destination differ. The names come from
 cmsi.viz.manuscript (FIG_TRANSFORMATION, FIG_S_DECISION_FRAME), the one place
 a figure is numbered.
@@ -28,7 +27,6 @@ sys.path.insert(0, str(HERE))
 from figures import (  # noqa: E402
     C_NET,
     C_R0,
-    C_R1,
     C_TWIN,
     C_VIS,
     CLS,
@@ -38,7 +36,7 @@ from figures import (  # noqa: E402
     _series,
     _xcat,
 )
-from inv_common import OUT  # noqa: E402  (stubs cmsi so the viz modules load without torch)
+from inv_common import OUT, RUNS  # noqa: E402  (stubs cmsi so the viz modules load without torch)
 
 from cmsi.viz.manuscript import (  # noqa: E402
     FIG_S_DECISION_FRAME,
@@ -55,38 +53,51 @@ from cmsi.viz.style import COLORS, apply_style, save_figures  # noqa: E402
 
 FIG_TRANSFORM = FIG_TRANSFORMATION
 FIG_FRAME = FIG_S_DECISION_FRAME
-L_R1, L_R0, L_NET = "observer, noise-free eye signal", "observer, noisy eye signal", "network"
-XL_NOISE = "eye-signal noise sd (deg)"
+L_R0, L_NET = "observer, noisy eye signal", "network"
+XL_NOISE = "eye-signal noise variance (deg²)"
+
+
+def _variance_centers(lv):
+    """The center of each eye-noise level's per-trial eye-variance range (deg²),
+    from the ranges saved with its trained networks (the x labels of A and B)."""
+    man = json.loads((RUNS / "manifest.json").read_text())
+    out = []
+    for a in lv:
+        rs = {tuple(r["sigma2_eye_range"]) for r in man
+              if r["param"] == "eye_noise" and r["level"] == a["level"] and not r["twin"]}
+        if len(rs) != 1:
+            raise ValueError(f"eye_noise {a['level']:g}: expected one saved range, found {sorted(rs)}")
+        (lo, hi), = rs
+        out.append(0.5 * (lo + hi))
+    return out
 
 
 # --------------------------------------------------------------------------- #
 def fig_transformation_decision(D):
     lv = _levels(D["agg"], "eye_noise")
-    S, F = D["seeds"], D["flag"]
-    agg = S["aggregated"] if S else {}
+    xnoise = [f"{c:.2g}" for c in _variance_centers(lv)]
+    F = D["flag"]
 
-    def g(k):
-        a = agg.get(k)
-        return (a["mean"], a["sd"]) if a and a["mean"] is not None else (np.nan, np.nan)
+    def _xnoise(ax):  # the levels, evenly spaced, labelled by the center of their variance range
+        _xcat(ax, lv, XL_NOISE)
+        ax.set_xticklabels(xnoise)
 
     def pA(ax):  # fusion window along the eye-noise lever
         panel_axes(ax)
-        _series(ax, lv, "R1.crossing_R1", C_R1, L_R1, marker="s", ls="--")
         _series(ax, lv, "R0.crossing_R0", C_R0, L_R0, marker="s", ls="--")
         _series(ax, lv, "R0.crossing_net", C_NET, L_NET)
-        _xcat(ax, lv, XL_NOISE)
-        # headroom for the legend, centred and as wide as the axes: with a
-        # lower top its last row would sit on the markers at 12°
-        ax.set_ylim(3, 17)
-        ax.set_yticks([4, 6, 8, 10, 12, 14])
+        _xnoise(ax)
+        # headroom for the legend, centred and as wide as the axes, above the
+        # widest window (about 9.4° at the largest eye noise, 64 deg²)
+        ax.set_ylim(3, 13)
+        ax.set_yticks([4, 6, 8, 10])
         finish_panel(ax, XL_NOISE, "fusion window (deg)", "fusion window", "upper center")
 
     def pB(ax):  # causal accuracy along the eye-noise lever
         panel_axes(ax)
-        _series(ax, lv, "R1.accuracy_R1", C_R1, L_R1, marker="s", ls="--")
         _series(ax, lv, "R0.accuracy_R0", C_R0, L_R0, marker="s", ls="--")
         _series(ax, lv, "R0.accuracy_net", C_NET, L_NET)
-        _xcat(ax, lv, XL_NOISE)
+        _xnoise(ax)
         ax.set_ylim(0.5, 0.95)
         # centred: the legend is as wide as the axes
         finish_panel(ax, XL_NOISE, "causal decision correct", "causal accuracy", "lower center")
@@ -101,28 +112,13 @@ def fig_transformation_decision(D):
         ax.errorbar(x, co.mean(0), yerr=co.std(0), fmt="s", ls="--", ms=PANEL_MS, lw=PANEL_LW, color=C_R0, capsize=2, label=L_R0)
         ax.errorbar(x, cn.mean(0), yerr=cn.std(0), fmt="o", ls="-", ms=PANEL_MS, lw=PANEL_LW, color=C_NET, capsize=2, label=L_NET)
         ax.set_xticks(x)
-        ax.set_xticklabels([f"{np.sqrt(t['sig2_eye_lo']):.1f}–{np.sqrt(t['sig2_eye_hi']):.1f}" for t in q])
+        ax.set_xticklabels([f"{t['sig2_eye_lo']:.1f}–{t['sig2_eye_hi']:.1f}" for t in q])
         ax.set_xlim(-0.5, 2.5); ax.set_ylim(4.5, 7.5)
-        # lower right: both series rise to the upper right, where the legend's last row would be
-        finish_panel(ax, "eye-signal noise sd, per trial (deg)", "fusion window (deg)", "trial-by-trial eye reliability", "lower right")
+        # lower right: both series rise to the upper right, where the legend's last row would be;
+        # the axis label is A's and B's: a longer per-trial label would run past the panel's cell
+        finish_panel(ax, XL_NOISE, "fusion window (deg)", "trial-by-trial eye reliability", "lower right")
 
-    def pD(ax):  # natural error of the eye estimate: fusion of true common-cause trials
-        panel_axes(ax)
-        rows = F["terr"]["fusion_true_by_abs_terr"][:4]
-        x = np.arange(len(rows))
-        for key, col, lab, mk, ls in (("fusion_true_R1", C_R1, L_R1, "s", "--"), ("fusion_true_R0", C_R0, L_R0, "s", "--"),
-                                      ("fusion_true_net", C_NET, L_NET, "o", "-")):
-            y = np.array([g(f"terr.{key}_{r['lo']:g}_{r['hi']:g}")[0] for r in rows])
-            e = np.array([g(f"terr.{key}_{r['lo']:g}_{r['hi']:g}")[1] for r in rows])
-            if np.all(np.isnan(y)):
-                y = np.array([r[key] for r in rows]); e = np.zeros(len(rows))
-            ax.errorbar(x, y, yerr=e, fmt=mk, ls=ls, ms=PANEL_MS, lw=PANEL_LW, color=col, capsize=2, label=lab)
-        ax.set_xticks(x); ax.set_xticklabels([f"{r['lo']:g}–{r['hi']:g}" for r in rows]); ax.set_xlim(-0.5, len(rows) - 0.5)
-        ax.set_ylim(0.4, 0.9)                   # room below the curves for the legend
-        # centred: the legend is as wide as the axes
-        finish_panel(ax, "|error of the eye estimate| (deg)", "fusion of common-cause trials", "natural eye-signal error", "lower center")
-
-    def pE(ax):  # injected error: the weight curve translates by -k*eps
+    def pD(ax):  # injected error: the weight curve translates by -k*eps
         panel_axes(ax)
         cols = {-10.0: "#d95f02", 0.0: C_NET, 10.0: "#7570b3"}
         for r in F["eps"]["levels"]:
@@ -141,26 +137,7 @@ def fig_transformation_decision(D):
         ax.text(0.98, 0.66, "dashed: observer, same signal", transform=ax.transAxes, ha="right", fontsize=6.5,
                 color="grey")
 
-    def pF(ax):  # location of maximal fusion against eps
-        panel_axes(ax)
-        lv_e = F["eps"]["levels"]
-        x = np.array([r["eps"] for r in lv_e])
-        pn = np.array([g(f"eps.peak_w_vs_true_disparity_net_{e:+g}")[0] for e in x])
-        sn = np.array([g(f"eps.peak_w_vs_true_disparity_net_{e:+g}")[1] for e in x])
-        po = np.array([g(f"eps.peak_w_vs_true_disparity_R0eps_{e:+g}")[0] for e in x])
-        if np.all(np.isnan(pn)):
-            pn = np.array([r["peak_w_vs_true_disparity_net"] for r in lv_e]); sn = np.zeros(len(x))
-            po = np.array([r["peak_w_vs_true_disparity_R0eps"] for r in lv_e])
-        ax.plot(x, -F["eps"]["k"] * x, ls=":", lw=0.9, color="grey", label=f"−k·ε (k = {F['eps']['k']:.2f})")
-        ax.plot(x, po, "s--", ms=PANEL_MS, lw=PANEL_LW, color=C_R0, label="observer, same signal")
-        ax.errorbar(x, pn, yerr=sn, fmt="o-", ms=PANEL_MS, lw=PANEL_LW, color=C_NET, capsize=2, label=L_NET)
-        # headroom above the diagonal for the legend: at -8° the line
-        # passes through the upper-right corner
-        ax.set_ylim(-17, 26)
-        ax.set_yticks([-15, -10, -5, 0, 5, 10, 15])
-        finish_panel(ax, "injected eye-signal error ε (deg)", "disparity of maximal fusion (deg)", "error read as displacement", "upper right")
-
-    return manuscript_grid([pA, pB, pC, pD, pE, pF], ncols=3)
+    return manuscript_grid([pA, pB, pC, pD], ncols=2)
 
 
 # --------------------------------------------------------------------------- #

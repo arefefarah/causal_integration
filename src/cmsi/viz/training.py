@@ -20,10 +20,7 @@ def loss_curves(history):
 
 
 def per_output_loss(history):
-    """Validation loss split by output -- catches one output being starved.
-
-    A flat, high curve for a single output while the others fall is the classic
-    scale-imbalance signature; check standardize_inputs and balance_loss.
+    """Validation loss split by output
     """
     per_output = np.asarray(history["val_per_output"])
     names = history["target_names"]

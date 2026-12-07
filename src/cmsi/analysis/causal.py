@@ -1,14 +1,3 @@
-"""Is the network doing causal inference, and is it doing it optimally?
-
-The network is never shown p(C=1). These functions ask what its behaviour
-implies about the weight it puts on the fused solution, and whether that weight
-matches the Bayes-optimal one.
-
-The weight is read per channel by the HYBRID read (hybrid_weight): the
-mixture-variance root where it is unique (Delta^2 <= c, which includes zero
-disparity) and the channel's own position ratio where the variance has two
-roots (Delta^2 > c). It exists on every trial and nothing is filtered.
-"""
 
 import numpy as np
 from sklearn.metrics import r2_score
@@ -67,11 +56,6 @@ def binned_weight(x, w, grid, min_count=25, max_se=None):
     """Mean and standard error of a per-trial weight per bin of `x` (nearest
     grid centre) -> (centres, means, counts, standard_errors).
 
-    The weight-vs-disparity curve of the hybrid read: every trial enters, the
-    error bar is the sd of the trials in the bin over sqrt(n). Bins holding
-    fewer than `min_count` trials are dropped, and so are bins whose standard
-    error exceeds `max_se` when one is given, so that a sparse or noisy bin
-    reads as a gap rather than as a point.
     """
     x, w, grid = np.asarray(x, float), np.asarray(w, float), np.asarray(grid, float)
     ok = np.isfinite(x) & np.isfinite(w)
@@ -132,12 +116,7 @@ def transition_fit(abs_disparity, weight):
     except (RuntimeError, ValueError):
         return np.nan, np.nan
     d0, k = float(popt[0]), float(popt[1])
-    # curve_fit can "converge" on a midpoint far outside the data when the
-    # weight has no usable transition -- an undertrained network, or a prior so
-    # extreme that every trial sits on one side. Such a fit is not a small
-    # error, it is a meaningless number (values in the thousands of degrees
-    # have been observed), and silently averaging it would destroy any summary
-    # it entered. Reject anything outside the observed range.
+
     lo, hi = float(d.min()), float(d.max())
     span = hi - lo
     if not np.isfinite(d0) or not np.isfinite(k) or k <= 0 \
@@ -149,8 +128,6 @@ def transition_fit(abs_disparity, weight):
 def by_reliability(x, y, reliability, levels, grid):
     """Run mean_by_bin separately per reliability level (nearest match).
 
-    The prediction: less reliable cues tolerate more disparity before
-    segregating, so the transition midpoint should move outward.
     """
     levels = np.asarray(levels, float)
     nearest = np.abs(np.asarray(reliability)[:, None] - levels[None, :]).argmin(1)
@@ -164,14 +141,6 @@ def by_reliability(x, y, reliability, levels, grid):
 def strategy_fit(estimate, post, fused, segregated, seed=0):
     """RMSE of three candidate strategies against an observed estimate.
 
-    `post` is the trial-wise posterior p(C=1|x) (d["post_c1"]), NOT the prior.
-
-        averaging   p*fused + (1-p)*segregated      (the Bayes-optimal one)
-        selection   fused if p > 0.5 else segregated
-        matching    fused with probability p, else segregated
-
-    Lowest wins. Run it on the population-decoded estimate as well as the
-    readout, to ask what the representation is doing rather than the output layer.
     """
     rng = np.random.default_rng(seed)
     ok = np.isfinite(estimate)
@@ -189,16 +158,9 @@ def strategy_fit(estimate, post, fused, segregated, seed=0):
     return scores
 
 
-# --------------------------------------------------------------------------- #
-# SS7.1 -- headline statistics
-# --------------------------------------------------------------------------- #
 def position_regression(estimate, segregated, fused, w_optimal):
-    """The headline statistic (SS7.1): regress (estimate - seg) on w_opt * Delta.
+    """The headline statistic : regress (estimate - seg) on w_opt * Delta.
 
-    No division, so every trial enters with its natural leverage and the
-    small-|Delta| trials -- where behaviour cannot reveal the weight -- carry
-    almost none. Bayes-optimal model averaging predicts slope = 1, intercept = 0.
-    Returns slope/intercept with standard errors and 95% CIs, plus r2 and n.
     """
     x = np.asarray(w_optimal) * (np.asarray(fused) - np.asarray(segregated))
     y = np.asarray(estimate) - np.asarray(segregated)
@@ -227,9 +189,6 @@ def position_regression(estimate, segregated, fused, w_optimal):
 def sigma_out(pred, target):
     """Per-output readout noise: std of (network - analytical) residuals.
 
-    Estimate it on the p_common = 1 CONTROL network (SS9.1), where the target
-    is single-valued and residuals are pure output noise -- on the flagship the
-    residuals also carry any causal-inference misweighting.
     """
     resid = np.asarray(pred) - np.asarray(target)
     return resid.std(axis=0)
@@ -243,34 +202,7 @@ def mixture_variance(w, fused_var, seg_var, delta):
 
 
 def variance_weight(v_hat, fused_var, seg_var, delta):
-    """The weight implied by a VARIANCE output, on every trial (SS7.1/7.3).
 
-    The variance target of a model-averaging observer is the mixture
-    variance v(w) = w fused_var + (1 - w) seg_var + w (1 - w) Delta^2, so a
-    variance output v_hat can be solved for the weight the network used -- a
-    quadratic in w,
-
-        Delta^2 w^2 - (Delta^2 - c) w - (seg_var - v_hat) = 0,
-        c = seg_var - fused_var > 0  (the variance fusion saves).
-
-    v(w) is a parabola in w opening downward, with v(0) = seg_var, v(1) =
-    fused_var and its peak at w* = 1/2 - c / (2 Delta^2). Its sensitivity
-    |dv/dw| = |Delta^2 (1 - 2w) - c| does NOT vanish at Delta = 0: there it
-    equals c, so this read stays sharp exactly where a position ratio
-    (sensitivity |Delta|) is blind.
-
-    Roots: with Delta^2 <= c the peak lies at or left of w = 0, v(w) is
-    monotone on [0, 1] and the root is unique -- the one whose Delta -> 0
-    limit is (seg_var - v_hat)/c (flag 0). With Delta^2 > c the peak lies
-    inside (0, 1/2), v(w) rises before it falls and two roots can lie in
-    [0, 1]; the variance output alone cannot tell them apart, so the larger
-    root is returned with flag 1 and the caller decides -- the hybrid read
-    (hybrid_weight) uses the channel's position ratio on those trials
-    instead. When v_hat exceeds the largest mixture variance any w can
-    produce, the location of that maximum is returned (flag 2).
-
-    Returns (w, sensitivity |dv/dw| at w, flags).
-    """
     v_hat, delta = np.asarray(v_hat, float), np.asarray(delta, float)
     fused_var, seg_var = np.asarray(fused_var, float), np.asarray(seg_var, float)
     c = seg_var - fused_var
@@ -293,30 +225,7 @@ def variance_weight(v_hat, fused_var, seg_var, delta):
 
 def hybrid_weight(v_hat, fused_var, seg_var, delta, mu_hat, seg_mu, sig_out_mu=None,
                   sig_out_var=None):
-    """The HYBRID per-trial weight of one channel: the variance root where it
-    is unique, the position ratio where it is not (SS7.1/7.3).
 
-    One channel's two outputs read the same weight in two regimes of the
-    mixture-variance parabola v(w) (see variance_weight):
-
-      Delta^2 <= c  the parabola is monotone on [0, 1], the variance output
-                    gives ONE root -- taken as is (flag 0; the peak position
-                    if v_hat exceeds the largest mixture variance, flag 2).
-                    This includes Delta -> 0, where the ratio is blind.
-      Delta^2 >  c  two roots; instead of choosing between them, the
-                    weight is read from the channel's POSITION output,
-                    w = (mu_hat - seg_mu) / Delta, which is well conditioned
-                    exactly here (|Delta| > sqrt(c)); flag 1.
-
-    `mu_hat` and `seg_mu` are the channel's position output and segregated
-    mean (the same channel as v_hat, fused_var and seg_var). With the two
-    readout noises given, `sigma` is the nominal per-trial sd of the read:
-    sig_out_var / |dv/dw| on the root trials, sig_out_mu / |Delta| on the
-    ratio trials (else NaN). Nothing is filtered or clipped.
-
-    Returns (w, sigma, flags) with flags 0 = variance root, 1 = position
-    ratio, 2 = variance peak (no real root, Delta^2 <= c).
-    """
     delta = np.asarray(delta, float)
     w_var, sens, flags_var = variance_weight(v_hat, fused_var, seg_var, delta)
     c = np.asarray(seg_var, float) - np.asarray(fused_var, float)
@@ -337,32 +246,17 @@ def hybrid_weight(v_hat, fused_var, seg_var, delta, mu_hat, seg_mu, sig_out_mu=N
 
 
 def variance_regression(var_out, fused_var, seg_var, delta, post):
-    """The headline statistic in the VARIANCE domain (the analogue of
-    position_regression, no division): the network's variance reduction
-    relative to segregation, var_out - seg_var, regressed on the optimal
-    mixture's, v(p) - seg_var. Bayes-optimal model averaging predicts slope
-    1, intercept 0. Every trial enters with its natural leverage, which is
-    largest where the between-component term p(1-p)Delta^2 is largest."""
     v_opt = mixture_variance(post, fused_var, seg_var, delta)
     return position_regression(var_out, seg_var, v_opt, np.ones_like(np.asarray(post, float)))
 
 
 def weight_regression(w, post):
-    """A per-trial weight regressed on the analytical posterior: slope 1,
-    intercept 0 for an optimal observer. Meant for a read that exists on
-    every trial (the variance read); NaNs are left out."""
     w, post = np.asarray(w, float), np.asarray(post, float)
     ok = np.isfinite(w) & np.isfinite(post)
     return position_regression(w[ok], np.zeros(ok.sum()), post[ok], np.ones(ok.sum()))
 
 
 def weight_consistency(w_vis, w_prop):
-    """Hand-vs-visual agreement of the implied weight, trial by trial.
-
-    Internal-coherence test of model averaging (SS7.1): both channels are
-    mixtures with the SAME w, so the two hybrid reads must agree. Every trial
-    with both reads finite enters; nothing is filtered.
-    """
     ok = np.isfinite(w_vis) & np.isfinite(w_prop)
     if ok.sum() < 10:
         return {"n": int(ok.sum()), "corr": np.nan, "mean_abs_diff": np.nan}
@@ -372,25 +266,10 @@ def weight_consistency(w_vis, w_prop):
             "mean_abs_diff": float(np.mean(np.abs(a - b)))}
 
 
-# --------------------------------------------------------------------------- #
-# SS7.2 -- Bayes vs disparity heuristic
-# --------------------------------------------------------------------------- #
 def reliability_within_disparity(w_implied, w_optimal, abs_disparity,
                                  n_bins=8, min_per_bin=30, min_spread=0.05):
     """At MATCHED disparity, does the implied weight track the reliability-driven
-    variation of the optimal weight? (SS7.2)
-
-    A pure disparity heuristic predicts within-bin slope 0 everywhere; Bayes
-    predicts slope ~ 1. Bins |disparity| into quantile bins; within each,
-    regresses w_implied on w_optimal. Returns per-bin slopes and a combined
-    inverse-variance-weighted slope with its standard error.
-
-    Bins whose w_optimal spans less than min_spread are DROPPED, not merely
-    downweighted: with almost no variation in the predictor the slope is
-    0/0-ish and can come back in the tens with an equally large standard error.
-    Inverse-variance weighting mostly discounts such a bin, but it still leaks
-    into the combined estimate, and it makes the per-bin table unreadable. The
-    dropped bins are reported under "skipped" so the exclusion stays visible.
+    variation of the optimal weight?
     """
     ok = np.isfinite(w_implied) & np.isfinite(w_optimal) & np.isfinite(abs_disparity)
     wi, wo, ad = (np.asarray(a)[ok] for a in (w_implied, w_optimal, abs_disparity))
@@ -429,20 +308,9 @@ def reliability_within_disparity(w_implied, w_optimal, abs_disparity,
             "combined_ci95": [comb - 1.96 * comb_se, comb + 1.96 * comb_se]}
 
 
-# --------------------------------------------------------------------------- #
-# SS7.3 -- the mixture-variance signature of causal ambiguity
-# --------------------------------------------------------------------------- #
 def variance_signature(var_net, post, fused_mu, fused_var, seg_mu, seg_var,
                        n_bins=10):
-    """Network variance output binned by the analytical posterior (SS7.3).
-
-    The full mixture variance carries a between-component term
-    w(1-w)(fused_mu - seg_mu)^2 that peaks at intermediate ambiguity -- the
-    hump no fixed-weight model can produce. Returns, per posterior bin: the
-    network's mean Var output, the analytical mixture variance, its
-    between-component term alone, and the best FIXED-weight prediction
-    (w_bar * fused_var + (1-w_bar) * seg_var with w_bar = mean posterior),
-    which by construction has no hump.
+    """Network variance output binned by the analytical posterior
     """
     post, var_net = np.asarray(post), np.asarray(var_net)
     fused_mu, fused_var = np.asarray(fused_mu), np.asarray(fused_var)
@@ -483,24 +351,15 @@ def variance_signature(var_net, post, fused_mu, fused_var, seg_mu, seg_var,
     return out
 
 
-# --------------------------------------------------------------------------- #
-# SS7.4 -- binned comparison against the five candidate observers
-# --------------------------------------------------------------------------- #
 def model_comparison(estimate, post, fused, segregated, n_bins=10, seed=0):
-    """Network output against five candidate strategies, binned by posterior
-    decile (SS7.4, mirroring Kording Table 1):
+    """Network output against five candidate strategies:
 
         averaging    p*fused + (1-p)*seg           (the target)
         integration  fused always                  (p_common = 1)
         segregation  seg always                    (p_common = 0)
         selection    fused if p > 0.5 else seg     (model selection)
         fixed        w**fused + (1-w*)seg, w* the single best fixed weight
-        matching     fused with probability p      (bonus comparator)
-
-    Averaging predicts smooth sigmoidal bias curves across the deciles;
-    selection predicts a step at p = 0.5 -- the discrimination lives in the
-    intermediate bins. Returns overall and per-bin RMSEs plus the per-bin mean
-    of (estimate - seg) for the network and each strategy (the bias curves).
+        matching     fused with probability p
     """
     rng = np.random.default_rng(seed)
     estimate, post = np.asarray(estimate), np.asarray(post)

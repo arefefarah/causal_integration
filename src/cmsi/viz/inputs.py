@@ -1,8 +1,5 @@
 """Input visualisation: what the network is actually being shown.
 
-Worth looking at before trusting any result -- most "the model won't learn"
-problems are visible here first (bumps off the edge of the visual field, a dead
-push-pull population, gain that doesn't track reliability).
 """
 
 import numpy as np

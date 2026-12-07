@@ -1,17 +1,3 @@
-"""Where everything lives. Import these instead of hard-coding paths.
-
-    research/
-      configs/          yaml parameter files
-      data/             generated datasets (.npz)  -- gitignored
-      results/<run>/    one folder per run         -- gitignored
-        config.yaml       the exact config that produced it
-        model.pt          trained weights + splits
-        metrics.json      every number the analysis produced
-        figures/
-          inputs/         encoding / stimulus checks
-          training/       loss curves
-          model/          network vs analytical observer
-"""
 
 from pathlib import Path
 

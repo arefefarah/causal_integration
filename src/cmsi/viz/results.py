@@ -1,7 +1,5 @@
 """Model results: the network against the analytical observer.
 
-These are the figures that answer the research question, so they get their own
-folder (results/<run>/figures/model) separate from the input and training checks.
 """
 
 import numpy as np
@@ -36,9 +34,6 @@ from cmsi.viz.style import COLORS, SIZE, label_panels
 
 
 def _grid(n, size, ncols=2):
-    """n panels in a `ncols`-wide grid at a PLOS-sized figure; unused axes are
-    hidden. Returns (fig, flat axes). Four outputs in one row would give each
-    panel 1.8 in of the 7.5 in width, too little for readable ticks."""
     nrows = int(np.ceil(n / ncols))
     fig, axes = plt.subplots(nrows, ncols, figsize=size)
     axes = np.ravel(axes)
@@ -53,8 +48,6 @@ def output_scatter(pred, target, names):
     fig, axes = _grid(len(names), SIZE["quad"])
     for i, (ax, row) in enumerate(zip(axes, rows, strict=False)):
         y, yhat = target[:, i], pred[:, i]
-        # rasterized: the point cloud embeds as one 300-dpi image inside the
-        # SVG/PDF instead of ~12,000 vector markers; axes and text stay vector
         ax.scatter(y, yhat, s=2, alpha=0.15, color=COLORS["network"], rasterized=True)
         lo, hi = np.percentile(y, [0.5, 99.5])
         ax.plot([lo, hi], [lo, hi], "--", lw=1, color=COLORS["analytical"])
@@ -90,16 +83,7 @@ def p_common_vs_disparity(disparity, p_common, grid):
 
 
 def fusion_weight_curve(disparity, w_network, p_analytical, grid, w_prop=None):
-    """The key panel: the implied weight against the optimal weight p(C=1).
-
-    `w_network` and `w_prop` are the hybrid reads of the visual and the
-    proprioceptive channel (analysis.hybrid_weight): the mixture-variance
-    root of the channel's variance output where that root is unique
-    (Delta^2 <= c, including zero disparity) and the channel's own position
-    ratio where the variance has two roots. Both exist on every trial, so
-    the curve carries through zero disparity, where the two hypotheses
-    coincide. The two channels encode the same weight, so the two curves
-    are two readings of one quantity.
+    """the implied weight against the optimal weight p(C=1).
     """
     fig, ax = plt.subplots(figsize=SIZE["single"])
     c_opt, m_opt, _ = mean_by_bin(disparity, p_analytical, grid)
@@ -136,9 +120,6 @@ def fusion_weight_by_reliability(curves):
 def weight_vs_posterior(res, output_name="vis"):
     """The implied weight against the analytical posterior, in posterior
     bins, every trial (analysis.weight_by_posterior on the hybrid read).
-
-    A Bayes-optimal model-averaging observer puts every point on the
-    identity line. The error bars are 1.96 standard errors of the bin mean.
     """
     x, w, se = res["centres"], res["w"], res["se"]
     fig, ax = plt.subplots(figsize=SIZE["single"])
@@ -165,12 +146,6 @@ def _draw_decoding(ax, series, bar_width=0.2, gap=0.06, ylim_top=1.45,
     """Held-out R² for p(C=1|x) per hidden layer as grouped bars: one group
     per layer, one bar per series -- (label, {layer: r2}, colour) -- the
     layers named as the paper names them (SIL, MSL).
-
-    The bars are narrow (`bar_width` of the group spacing, against
-    matplotlib's 0.4 for two series) and each carries its value, since the
-    numbers (0.97 against 0.29) are the result; the y limit leaves room
-    above a bar of 1.0 for its label and the legend. Shared by the model
-    figures 06/07 and the manuscript's figure 7A, so the three agree.
     """
     present = {k for _, scores, _ in series for k in scores}
     layers = [k for k in LAYER_NAMES if k in present] or sorted(present)
@@ -181,8 +156,6 @@ def _draw_decoding(ax, series, bar_width=0.2, gap=0.06, ylim_top=1.45,
         ax.bar(x + off, vals, bar_width, color=col, label=label)
         for xi, v in zip(x + off, vals, strict=True):
             if np.isfinite(v):
-                # a control's R² is slightly negative (constant posterior):
-                # its label sits on the baseline rather than below the axes
                 ax.text(xi, max(v, 0.0) + 0.02, f"{v:.2f}", ha="center",
                         va="bottom", fontsize=value_fontsize)
     ax.set_xticks(x, [LAYER_NAMES.get(k, k) for k in layers])
@@ -206,10 +179,6 @@ def decoding_bars(scores, title="p(C=1|x) decodable from"):
 def decoding_comparison(by_model, title="emergent vs imposed"):
     """by_model: {"causal": {layer: r2}, "fused twin": {layer: r2}}.
 
-    If p(C=1) is decodable from the twin -- which was never asked for it -- the
-    latent emerges from the integration task rather than from the objective.
-    Drawn as the manuscript's figure 8A is (narrow bars carrying their values,
-    the twin in grey), on the single-panel figure size.
     """
     series = [(label, scores, SERIES_COLOURS[i % len(SERIES_COLOURS)])
               for i, (label, scores) in enumerate(by_model.items())]
@@ -223,10 +192,6 @@ def decoding_comparison(by_model, title="emergent vs imposed"):
 
 def variance_regression_scatter(var_out, fused_var, seg_var, delta, post, reg, output_name,
                                 ax=None, title=None):
-    """SS7.1 headline in the VARIANCE domain: (var_out - var_seg) against
-    (v_opt - var_seg), the optimal mixture's variance reduction, with the
-    fit (analysis.variance_regression). Slope 1 = Bayes-optimal; no per-trial
-    division anywhere, every trial enters with its natural leverage."""
     own = ax is None
     if own:
         fig, ax = plt.subplots(figsize=SIZE["single_tall"])
@@ -254,11 +219,7 @@ def weight_regression_scatter(w, post, reg, flags=None, output_name="vis", ax=No
                               n_show=6000, seed=0):
     """The implied weight (the hybrid read of one channel) against the
     analytical posterior, every trial, with its fit (analysis.weight_regression).
-
-    `flags`, when given, are the hybrid's per-trial flags; the points are
-    then coloured by the output each weight came from, and the legend gives
-    each source's share of the trials. Trials are subsampled for drawing
-    only (n_show)."""
+"""
     own = ax is None
     if own:
         fig, ax = plt.subplots(figsize=SIZE["single_tall"])
@@ -295,18 +256,11 @@ def weight_regression_scatter(w, post, reg, flags=None, output_name="vis", ax=No
 HYBRID_SOURCES = {0: ("variance root (Delta^2 <= c)", COLORS["hybrid"]),
                   1: ("position ratio (Delta^2 > c)", COLORS["visual"]),
                   2: ("variance peak (no root)", "0.5")}
-# an opaque, edgeless white box under a legend that has to sit on a scatter
-# cloud (the style's legends are frameless; this one hides the stray points
-# under the text instead of printing the text over them)
 LEGEND_BOX = dict(frameon=True, facecolor="white", edgecolor="none", framealpha=1.0)
 
 
 def variance_regression_figure(var_out, fused_var, seg_var, delta, post, reg_var,
                                w, reg_w, output_name="var_vis", flags=None):
-    """08_position_regression's counterpart: A the headline regression in the
-    VARIANCE domain, B the implied weight (the hybrid read of the same
-    channel) against the posterior on every trial, its points coloured by
-    the output each trial's weight came from, with its fit."""
     channel = output_name.split("_")[-1] if "_" in output_name else output_name
     fig, axes = plt.subplots(1, 2, figsize=SIZE["pair"])
     variance_regression_scatter(var_out, fused_var, seg_var, delta, post, reg_var,
@@ -320,13 +274,7 @@ def variance_regression_figure(var_out, fused_var, seg_var, delta, post, reg_var
 def hybrid_weight_distribution(w_hybrid_vis, w_hybrid_prop, post, flags_vis=None,
                                flags_prop=None, lim=(-1.0, 2.0)):
     """The implied weight on every trial (the hybrid read), one panel per
-    channel, against the analytical posterior's own distribution.
-
-    Nothing is filtered. The read is the variance root where Delta^2 <= c
-    and the channel's position ratio where Delta^2 > c, so it can leave
-    [0, 1] on the ratio trials; the axis is clipped to `lim` with the
-    overflow piled into the edge bins, and the fraction outside is printed.
-    With the flags, the share of trials read from the ratio is printed too."""
+    channel, against the analytical posterior's own distribution."""
     fig, axes = plt.subplots(1, 2, figsize=SIZE["pair"], sharey=True)
     bins = np.linspace(lim[0], lim[1], 91)
     panels = (("vis", w_hybrid_vis, flags_vis), ("prop", w_hybrid_prop, flags_prop))
@@ -384,8 +332,6 @@ def position_regression_scatter(pred_col, seg, fused, post, reg, output_name):
 
 
 def variance_hump(sig, output_name):
-    """SS7.3: network Var output vs posterior bin, with the analytical mixture
-    variance, its between-component term, and the humpless fixed-weight line."""
     c = np.asarray(sig["centres"])
     fig, ax = plt.subplots(figsize=SIZE["single"])
     ax.plot(c, sig["mixture"], "--o", color=COLORS["analytical"],
@@ -403,13 +349,6 @@ def variance_hump(sig, output_name):
 
 
 def model_comparison_curves(mc, output_name):
-    """SS7.4: per-posterior-decile implied weight, network vs the five strategies.
-
-    The left panel is the discriminating one: model AVERAGING predicts a smooth
-    sigmoid tracking the posterior, model SELECTION a step at p = 0.5. The
-    per-bin weight is a least-squares slope, not a mean of signed biases --
-    the latter cancels within a bin because the disparity is signed.
-    """
     c = np.asarray(mc["bin_centres"])
     fig, axes = plt.subplots(1, 2, figsize=SIZE["pair"])
     axes[0].plot(c, mc["bin_weight_net"], "ko-", lw=2, label="network", zorder=5)
@@ -432,7 +371,6 @@ def model_comparison_curves(mc, output_name):
 
 
 def behavioral_bias(saved):
-    """SS7.6: Kording Fig. 2e analog + conditioning on the inferred cause."""
     fig, axes = plt.subplots(1, 2, figsize=SIZE["pair"])
     axes[0].plot(saved["bias_centres"], saved["bias_net"], "o-",
                  color=COLORS["network"], label="network")
@@ -508,11 +446,6 @@ def all_figures(pred, d, names, analysis_cfg, w=None, curves=None,
                 decoding=None, twin_decoding=None, w_prop=None,
                 saved=None, metrics=None):
     """Every model figure -> results/<run>/figures/model.
-
-    `d` should already be restricted to the trials `pred` was computed on
-    (use data.subset(d, splits["test"])). `saved` is the analysis.npz mapping,
-    `metrics` the metrics.json dict -- both optional; figures that need them
-    are skipped when absent.
     """
     metrics = metrics or {}
     target = np.stack([d[k] for k in names], axis=1)
@@ -544,8 +477,6 @@ def all_figures(pred, d, names, analysis_cfg, w=None, curves=None,
     def _saved(key):
         return saved[key] if saved is not None and key in files else None
 
-    # the headline in the variance domain, with the implied weight (the
-    # hybrid read, stored by 03_analyze.py) on the posterior beside it
     if ("variance_regression_vis" in metrics and "weight_regression_vis" in metrics
             and w is not None):
         i = names.index("var_vis")
@@ -582,8 +513,6 @@ def all_figures(pred, d, names, analysis_cfg, w=None, curves=None,
 # --------------------------------------------------------------------------- #
 # Manuscript panels, on the standard defined in cmsi.viz.manuscript
 # --------------------------------------------------------------------------- #
-# The constants are re-exported here so callers and tests can keep reading
-# them from `results`; the definitions live in one place, `viz/manuscript.py`.
 _panel_axes = panel_axes
 _finish_panel = finish_panel
 
@@ -629,9 +558,6 @@ def panel_position_regression(pred_col, seg, fused, post, reg, ax=None):
             lw=PANEL_LW, color=COLORS["network"],
             label=f"fit: slope {reg['slope']:.2f}\n"
                   f"[{reg['slope_ci95'][0]:.2f}, {reg['slope_ci95'][1]:.2f}]")
-    # plain text, not a mathtext subscript: a subscript is set at 70 % of the
-    # label size, which would put a 6.3-pt glyph on a panel whose fonts are
-    # otherwise identical to its neighbours' (and below the PLOS 8-pt floor)
     return _finish_panel(ax, "w_opt (fused - seg)  (deg)",
                          "network - seg  (deg)",
                          "position-domain regression", "upper left")
@@ -639,21 +565,7 @@ def panel_position_regression(pred_col, seg, fused, post, reg, ax=None):
 
 def panel_weight_regression(w, post, reg, flags=None, output_name="vis", ax=None,
                             n_show=6000, seed=0):
-    """Panel B of 08v_variance_regression as a manuscript panel: the implied
-    weight of one channel (its hybrid read, analysis.hybrid_weight) against
-    the analytical posterior on every trial, the points coloured by the
-    output each weight came from, with the fit (analysis.weight_regression;
-    slope 1, intercept 0 = Bayes-optimal). Trials are subsampled for drawing
-    only (n_show); the shares in the legend count every trial.
 
-    Two legends, because one of five entries would cover the cloud on a
-    2.5-in panel: the sources in the lower right, where a good network has
-    almost no points (high posterior, low weight), and the two lines in the
-    upper left under the headroom the y limit leaves above the cloud. Both
-    legends sit on an opaque white box: the cloud's stray
-    points reach every corner of the axes, and the box keeps the legend
-    text off them (a few of the 6000 drawn points are hidden under it).
-    """
     from matplotlib.lines import Line2D
     ax = _panel_axes(ax)
     rng = np.random.default_rng(seed)
@@ -668,8 +580,6 @@ def panel_weight_regression(w, post, reg, flags=None, output_name="vis", ax=None
         flags = np.asarray(flags)
         names = {0: f"var_{output_name} root", 1: f"mu_{output_name} ratio",
                  2: "variance peak"}
-        # the root trials form the tight band along the identity line and are
-        # drawn last, on top of the ratio trials' wider cloud
         for value in (1, 2, 0):
             sel = pick[flags[pick] == value]
             if sel.size:
@@ -690,8 +600,6 @@ def panel_weight_regression(w, post, reg, flags=None, output_name="vis", ax=None
         ax.add_artist(ax.legend(handles, labels, fontsize=PANEL_FONT["legend"],
                                 loc="lower right", handlelength=1.0,
                                 handletextpad=0.5, borderaxespad=0.4, **LEGEND_BOX))
-    # the same y range as panel A (04_fusion_weight), with its headroom for
-    # the legend above the cloud; ticks stop at 1 so the headroom reads as such
     ax.set_xlim(0, 1)
     ax.set_ylim(-0.25, 1.4)
     ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
@@ -713,9 +621,6 @@ def panel_bias_vs_disparity(saved, ax=None):
                 lw=PANEL_LW, ms=PANEL_MS, color=COLORS["analytical"],
                 label="Bayes-optimal")
     ax.axhline(0, lw=0.5, color="gray")
-    # the bias swings through most of the panel on both sides of zero, so the
-    # legend gets headroom above the peak rather than a corner of the data
-    # y from -1.1 to 1.65 times the largest |bias|
     top = float(np.nanmax(np.abs(np.concatenate(
         [np.asarray(saved["bias_net"], float),
          np.asarray(saved.get("bias_opt", saved["bias_net"]), float)]))))
@@ -731,8 +636,6 @@ SCATTER_RANGE = {"mu": ((-40, 40), (-40, -20, 0, 20, 40)),
 
 
 def panel_output_scatter(y, yhat, name, r2, rmse, ax=None):
-    """One output of 01_output_scatter on the standard panel, x and y on the
-    range of its kind of output (SCATTER_RANGE, by the prefix of `name`)."""
     ax = _panel_axes(ax)
     ax.scatter(y, yhat, s=2, alpha=0.15, color=COLORS["network"], rasterized=True)
     lo, hi = np.percentile(y, [0.5, 99.5])
@@ -741,10 +644,6 @@ def panel_output_scatter(y, yhat, name, r2, rmse, ax=None):
     if kind in SCATTER_RANGE:
         lim, ticks = SCATTER_RANGE[kind]
         ax.set(xlim=lim, ylim=lim, xticks=ticks, yticks=ticks)
-    # U+00B2 rather than mathtext $^2$: a mathtext superscript is set at 70 %
-    # of the title size, which would add a 6.3-pt glyph to a 9-pt title. No
-    # "=": with them the title is 2.03 in wide and touches the 2.5-in cell edge;
-    # without, 1.82 in, with 0.11 in to spare (measured, not estimated).
     return _finish_panel(ax, "analytical", "network",
                          f"{name}   R\u00b2 {r2:.3f}   RMSE {rmse:.2f}")
 
@@ -765,9 +664,6 @@ def panel_variance_hump(sig, output_name, legend=True, ax=None):
     fig = _finish_panel(ax, "analytical p(C=1|x)", "variance (deg\u00b2)",
                         f"uncertainty vs causal ambiguity: {output_name}")
     if legend:
-        # headroom so the four-entry legend sits above the curves, not on
-        # them: 40 % above the highest point (measured: at 30 % the nearest
-        # marker is 0.035 in from the legend box), and the legend packed tight
         ax.set_ylim(0, 1.4 * top)
         ax.legend(fontsize=PANEL_FONT["legend"], loc="upper right",
                   handlelength=1.4, labelspacing=0.25, borderaxespad=0.3)
@@ -778,16 +674,6 @@ def panel_variance_hump(sig, output_name, legend=True, ax=None):
 
 def panel_decoding(causal, twin=None, ax=None, bar_width=0.2, cell=CELL_WIDE,
                    title="where the causal posterior is decodable"):
-    """07_emergent_vs_imposed as a manuscript panel, on the WIDE cell unless
-    `cell` says otherwise: held-out R² for the trial-wise
-    posterior p(C=1|x) from each hidden layer, the causal network beside its
-    always-fuse twin (same architecture and inputs, fused targets only),
-    which is the controlled contrast. Drawn by `_draw_decoding`, like the
-    model figure: narrow bars (0.28 in on the wide cell) carrying their
-    values. The headroom is larger here -- on a 1.75-in axes the two-entry
-    legend spans about a quarter of the range, and a value label stands
-    about 0.1 above a bar of 1.0 (measured on the render).
-    """
     ax = _panel_axes(ax, cell=cell)
     series = [("causal network", causal, COLORS["network"])]
     if twin:
@@ -802,11 +688,6 @@ RF_SHIFT_KEYS = {"msl": "rf_shift_gain", "sil": "rf_shift_gain_sil"}   # in anal
 
 
 def rf_shift_frame(gains, bin_width=0.1):
-    """The axes of the RF shift histogram for one or more layers' gains:
-    (lo, hi), an x range in `bin_width` bins aligned to zero that always
-    holds both reference frames (0 and +1), and ymax, 40 % above the tallest
-    bin, headroom for the legend over the low tail. Several layers get one
-    frame that holds them all, so their panels share their axes."""
     gs = [np.asarray(x, float) for x in gains]
     gs = [x[np.isfinite(x)] for x in gs]
     allg = np.concatenate(gs)
@@ -819,20 +700,6 @@ def rf_shift_frame(gains, bin_width=0.1):
 
 def panel_rf_shift(saved, ax=None, bin_width=0.1, layer="msl", frame=None,
                    cell=CELL_WIDE, compact=False):
-    """The left half of 14_rf_shifts as a manuscript panel: the RF shift gain
-    of every unit of one hidden layer (`layer` "msl" or "sil", stored as
-    RF_SHIFT_KEYS gives) -- d preferred spatial position / d eye position --
-    with the two reference frames marked: 0, a spatial (body-frame) code;
-    +1, a retinal one. The x range always includes both marks, so a spatial
-    code reads as a pile at zero with the retinal mark standing alone; the
-    bins are `bin_width` wide and aligned to zero. `frame` (rf_shift_frame)
-    lets two layers' panels share their axes. The median goes in the title,
-    the way the error histograms carry their bias. On the WIDE cell unless
-    `cell` says otherwise; `compact` gives the shorter title and x label
-    that fit a standard cell, and puts the legend on a white ground: on the
-    narrower axes it can reach past the zero line, and the ground keeps its
-    text clear of the line.
-    """
     ax = _panel_axes(ax, cell=cell)
     g = np.asarray(saved[RF_SHIFT_KEYS[layer]], float)
     g = g[np.isfinite(g)]
@@ -868,27 +735,9 @@ def manuscript_row(draw):
     return manuscript_grid(draw, ncols=3)
 
 
-# One folder per manuscript figure, named as the figure is numbered in the
-# paper (FIG_* in viz/manuscript.py -- the ONLY place a figure is numbered);
-# the composed figure inside it carries the SAME name (so
-# results/manuscript/fig3_fusion_weight/fig3_fusion_weight.png), the panels
-# are A_..., B_..., and `save_figures` drops a flat copy of the composed png
-# next to the folder (results/manuscript/fig3_fusion_weight.png) for upload.
-# This module renders FIG_SCATTER, FIG_WEIGHT, FIG_HUMP and FIG_DECODING;
-# the neuronal-level figures are written by scripts/neuronal/
-# (kept under results/<run>/figures/model/neuronal_level_analysis/ and copied
-# to the run's manuscript folder under their paper names), FIG_SWEEP by
-# scripts/05_prior_sweep.py, FIG_TRANSFORMATION by scripts/transformation/;
-# FIG_TASK is a drawn schematic, not rendered.
-
-
 def manuscript_panels(pred, d, names, analysis_cfg, w, w_prop, saved, metrics):
     """-> {folder/name: Figure} for manuscript_dir(run)/<folder>/ (results/manuscript/).
 
-    Two fixed-frame panels with identical size, axes rectangle and fonts,
-    plus the composed figure (the bias curve, once panel C, is only the model
-    figure 12_behavioral_bias now). Returns {} when any input is missing, and
-    says so.
     """
     files = getattr(saved, "files", saved) if saved is not None else ()
     need = {"fusion weight": w is not None,
@@ -909,8 +758,6 @@ def manuscript_panels(pred, d, names, analysis_cfg, w, w_prop, saved, metrics):
         return panel_weight_regression(w, d["post_c1"], reg, flags=flags,
                                        output_name="vis", ax=ax)
 
-    # 2 x 2 version of 01_output_scatter: same panel order (A B / C D) as the
-    # original, every cell a standard panel, so the figure is 5.0 x 5.0 in
     target = np.stack([d[k] for k in names], axis=1)
     acc = accuracy(pred, target, names)
 
@@ -918,9 +765,6 @@ def manuscript_panels(pred, d, names, analysis_cfg, w, w_prop, saved, metrics):
         return lambda ax=None: panel_output_scatter(
             target[:, j], pred[:, j], names[j], acc[j]["r2"], acc[j]["rmse"], ax=ax)
 
-    # figure 3: two standard cells, 5.0 x 2.5 in. figure 5: 09/10_variance_hump side by side, two WIDE
-    # cells -> 7.5 x 2.5 in; one legend, in A, since both panels draw the same
-    # four series
     figs = {
         f"{FIG_WEIGHT}/A_fusion_weight": fw(),
         f"{FIG_WEIGHT}/B_weight_regression": wr(),
@@ -937,10 +781,7 @@ def manuscript_panels(pred, d, names, analysis_cfg, w, w_prop, saved, metrics):
         figs[f"{FIG_HUMP}/{FIG_HUMP}"] = manuscript_grid(vh, ncols=2, cell=CELL_WIDE)
     else:
         print("figure 5 skipped: no variance_signature in metrics.json")
-    # figure 7: the posterior decoded by layer (06/07), causal network beside
-    # its twin (A), and the RF shift gains (14) of the MSL (B) and of the SIL
-    # units (C) -- three standard cells, 7.5 x 2.5 in; B and C share their
-    # axes, so the two layers compare directly
+
     rf_keys = [RF_SHIFT_KEYS[k] for k in ("msl", "sil")]
     if "post_c1_decoding_r2" in metrics and all(k in files for k in rf_keys):
         dec, twin = metrics["post_c1_decoding_r2"], metrics.get("twin_post_c1_decoding_r2")

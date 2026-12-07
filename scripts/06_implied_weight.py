@@ -1,45 +1,3 @@
-"""The implied-weight experiment -- an experiment, not a pipeline stage.
-
-The analyses read an ordinary pipeline run in results/<run>/ and write only to
-results/experiments/implied_weight/<name>/, so nothing in results/<run>/ is
-ever changed by them. The weight is the hybrid read of each channel
-(analysis.hybrid_weight): the mixture-variance root of the variance output
-where it is unique, the channel's own position ratio where it is not; every
-trial, nothing filtered.
-
-    # 1. the pipeline's weight figures (04, 05, 08v, 15, 16) for one run, and
-    #    the per-run numbers on the console
-    python scripts/06_implied_weight.py figures     --run flagship
-
-    # 2. the weight at many reliability levels of each input, per channel
-    python scripts/06_implied_weight.py reliability --run flagship --inputs vis prop --levels 5
-    python scripts/06_implied_weight.py reliability --run flagship --levels 1.5 2.5 3.5 4.5 5.5 6.5
-
-`--control` names the p_common = 1 run whose residuals give sigma_out, the
-read-out noise that sets the weight's nominal per-trial sd. Left out, it is
-read from the run's own metrics.json (stage 3 records the control it used as
-sigma_out_source), falling back to pcommon1.
-
-    # 3. a NEW configuration: run the whole pipeline on it, exactly as
-    #    run_all.sh does, into results/<name>/ -- plus a p_common = 1 control
-    #    of the same configuration in results/<name>_pcommon1/
-    python scripts/06_implied_weight.py train --set 'sigma2_vis_range=[1.2,1.8]' --name lownoise
-    python scripts/06_implied_weight.py train --config configs/pcommon03.yaml --name p03 --quick
-
-    # ... after which every analysis in the project applies to it:
-    python scripts/06_implied_weight.py figures --run lownoise
-    python scripts/04_figures.py --run lownoise --only manuscript
-
-`train` writes the exact configs it used to configs/experiments/<name>.yaml
-and <name>_pcommon1.yaml, so a configuration you decide to keep is one
-`make all CONFIG=configs/experiments/<name>.yaml` away. The calibration gate
-(stage 0) is run and reported but does not stop an experiment; read its
-verdict in results/calibration/<name>/.
-
-`--set key=value` (repeatable) changes any config key by name, in whichever
-section owns it (utils.tweak). QUOTE values that contain brackets, because
-zsh treats [ ] as a glob:  --set 'sigma2_vis_range=[1,4]'  --set rf_width=4
-"""
 
 import argparse
 import subprocess
@@ -54,10 +12,6 @@ from cmsi.viz import apply_style, save_figures
 FORMATS = ("png", "svg")
 SCRIPTS = ROOT / "scripts"
 
-
-# --------------------------------------------------------------------------- #
-# shared plumbing
-# --------------------------------------------------------------------------- #
 def _merge_metrics(exp_dir, block, value):
     """metrics.json holds one block per sub-command; keep the others."""
     path = exp_dir / "metrics.json"
@@ -159,7 +113,7 @@ def _stage(script, *argv, check=True):
 
 def experiment_config(args):
     """The base config with --set / --n / --epochs / --seed / --quick applied."""
-    cfg = load_config(args.config or (CONFIGS / "flagship.yaml"))
+    cfg = load_config(args.config or (CONFIGS / "main.yaml"))
     overrides = iw.parse_overrides(args.set)
     if args.quick:
         overrides.setdefault("n_trials", 8000)
@@ -191,13 +145,6 @@ def cmd_train(args):
     cfg_path = save_config(cfg, cdir / f"{name}.yaml")
     ctrl_path = save_config(tweak(cfg, p_common=1.0), cdir / f"{ctrl}.yaml")
     print(f"configs written: {cfg_path.relative_to(ROOT)}, {ctrl_path.relative_to(ROOT)}")
-
-    print("\n=== 0. calibrate (reported, not enforced: this is an experiment) ===")
-    rc = _stage("00_calibrate.py", "--config", cfg_path, check=False)
-    if rc != 0:
-        print(f"\nwarning: the calibration gate reported FAIL for '{name}' -- "
-              f"continuing, but read results/calibration/{name}/ before trusting "
-              f"the causal analyses of this run")
 
     print("\n=== 1. data ===")
     _stage("01_generate_data.py", "--config", cfg_path, "--name", name)

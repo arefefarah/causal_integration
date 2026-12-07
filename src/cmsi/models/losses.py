@@ -1,10 +1,4 @@
 """The training objective.
-
-Plain per-column MSE, optionally reweighted. The reweighting is not cosmetic:
-the outputs live on different scales (means ~ +-10 deg, variances ~ 5-25 deg^2),
-so an unweighted sum lets the large-scale columns dominate the gradient and the
-shared trunk simply starves mu_prop -- even though a dedicated decoder reaches
-R^2 ~ 0.97 on it.
 """
 
 import torch

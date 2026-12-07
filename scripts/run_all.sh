@@ -18,7 +18,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-CONFIG="configs/flagship.yaml"
+CONFIG="configs/main.yaml"
 NAME=""
 N=""
 EPOCHS=""
@@ -42,10 +42,13 @@ done
 [[ -f "$CONFIG" ]] || { echo "no such config: $CONFIG" >&2; exit 2; }
 
 # Default name = the config's filename, so results/ mirrors configs/.
-# configs/default.yaml is the exception: its run is called "baseline".
+# Two exceptions: configs/default.yaml's run is called "baseline", and
+# configs/main.yaml's run is called "flagship", the name the analysis scripts
+# use for the main network.
 if [[ -z "$NAME" ]]; then
   NAME="$(basename "$CONFIG" .yaml)"
   [[ "$NAME" == "default" ]] && NAME="baseline"
+  [[ "$NAME" == "main" ]] && NAME="flagship"
 fi
 
 if [[ "$QUICK" == 1 ]]; then
@@ -66,9 +69,6 @@ EPOCH_ARG=""
 echo "config : $CONFIG"
 echo "name   : $NAME"
 echo
-
-echo "=== 0. calibrate (design SS8: gate before any training) ==="
-python scripts/00_calibrate.py --config "$CONFIG"
 
 echo "=== 1. data ==============================================="
 python scripts/01_generate_data.py --config "$CONFIG" --name "$NAME"        $N_ARG

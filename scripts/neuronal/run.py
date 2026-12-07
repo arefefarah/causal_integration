@@ -1,14 +1,6 @@
-"""Neuronal-level analyses of one trained network (the manuscript's
-layers-and-units subsection), as figures under
+"""Neuronal-level analyses of one trained network as figures under
 
     results/<run>/figures/model/neuronal_level_analysis/<figure>/
-
-one folder per figure (the composed figure named as its folder and copied flat
-beside it, its panels, a numbers.json), with the composed figures also
-written to the run's manuscript folder under their paper names
-(results/manuscript/ for the flagship, results/manuscript_<run>/ otherwise):
-figS_units_network and figS_lesion_networks. Torch-free
-(npmodel.py); house style (cmsi.viz.style / manuscript); png, tif and svg.
 
     python scripts/neuronal/run.py units            example congruent, opposite and intermediate unit of the run,
                                                     unit counts by network, against the prior, against the twin
@@ -17,15 +9,6 @@ figS_units_network and figS_lesion_networks. Torch-free
     python scripts/neuronal/run.py all              both (the default)
     python scripts/neuronal/run.py --run pcommon03 all          another configuration
     python scripts/neuronal/run.py r5 --redraw      re-plot from the saved numbers_*.json
-
-Options: --run <name> (default flagship), --compare <name> (the second network
-of r5; default pcommon03, or flagship when the run is pcommon03), --redraw.
-The comparison set for the unit counts is fixed: pcommon0 (0), pcommon03
-(0.3), flagship (0.5), pcommon07 (0.7), pcommon1 (1) and the always-fuse
-twins of the three causal worlds. The p = 0.28 run is not used.
-
-The behavioral analyses (fig4, bias-disparity, decision-bias, dokka-probe,
-prior-configs) are in scripts/08_behavioral.py.
 """
 
 import sys

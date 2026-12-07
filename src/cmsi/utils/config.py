@@ -1,9 +1,3 @@
-"""Loading and editing configs.
-
-A config is a plain nested dict with five sections: generative, encoding, model,
-training, analysis (plus a top-level seed). Functions take the section they need,
-not the whole config, so you can always see what a function actually depends on.
-"""
 
 from copy import deepcopy
 from pathlib import Path
@@ -32,19 +26,7 @@ def save_config(cfg, path):
 
 
 def analysis_block(cfg, run_dir, path=None):
-    """The `analysis` section a run's stages 3, 4 and the 06 experiment use,
-    and where it came from -> (cfg with that section swapped in, source).
 
-    The analysis block (disparity_grid, reliability_levels, ridge_alpha,
-    decoder_test_size, ...) is not a training parameter, so it may change
-    without retraining. It is taken, in order, from the yaml at `path` when
-    one is given (03_analyze.py --config), else from results/<run>/config.yaml
-    when that exists, else from the checkpoint's own config (`cfg`, the one
-    the run was trained with). Stage 3 writes the block it used back into
-    results/<run>/config.yaml, so one `--config` re-analysis makes every later
-    stage-4 or 06 run follow it; the generative, encoding, model and training
-    sections are always the checkpoint's.
-    """
     cfg = deepcopy(cfg)
     stored = Path(run_dir) / "config.yaml"
     if path is not None:
@@ -62,12 +44,7 @@ def analysis_block(cfg, run_dir, path=None):
 
 
 def tweak(cfg, **overrides):
-    """Copy a config with a few values replaced, e.g. tweak(cfg, p_common=0.8).
 
-    Looks the key up in every section, so you don't have to remember which one
-    it lives in. Unknown or ambiguous keys raise rather than silently doing
-    nothing -- a typo in a sweep is otherwise invisible until the results are odd.
-    """
     new = deepcopy(cfg)
     for key, value in overrides.items():
         if key in new and key not in SECTIONS:

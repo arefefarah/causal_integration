@@ -1,9 +1,5 @@
 """Shared pieces for the neuronal-level analyses (scripts/neuronal/run.py) and
 the behavioral analyses (scripts/08_behavioral.py).
-
-Everything here is torch-free (see npmodel.py). Function names follow the
-analysis module they mirror, so a reader of analysis/units.py recognises
-`tuning_curves_np` and `congruency_np` as the same computations on NpNet.
 """
 
 import json
@@ -38,9 +34,6 @@ def out_dir(run="flagship"):
 
 CLASS_COLORS = {"congruent": "#1f77b4", "opposite": "#d62728", "mixed": "#ccbb44"}  # intermediate: rgb(204,187,68), never the grey of the random bands or the intact bars
 CLASSES = ("congruent", "opposite", "mixed")
-# what the reader sees: the class key "mixed" is shown as "intermediate", the
-# name Rideaux et al. (2021) give to units that are neither congruent nor
-# opposite; the key itself stays "mixed" so that stored results stay readable
 CLASS_LABEL = {"congruent": "congruent", "opposite": "opposite", "mixed": "intermediate", "untuned": "untuned"}
 OUTPUT_NAMES = ("mu_vis", "var_vis", "mu_prop", "var_prop")
 OUTPUT_LABELS = ("μ vis", "σ² vis", "μ hand", "σ² hand")
@@ -160,9 +153,6 @@ def hybrid_reads(b, pred):
 
 
 def behaviour_stats(b, pred, msl, decode_kw=None):
-    """The four behavioural statistics of a (possibly lesioned) network on the
-    test split: transition midpoint, position-regression slope (vis, hand),
-    variance hump (vis, hand), posterior decoding from the MSL. Plus RMSE."""
     d, n = b.d, b.names
     acfg = b.cfg["analysis"]
     decode_kw = decode_kw or {}

@@ -1,4 +1,4 @@
-
+# the main network of the paper (p_common = 0.5).
 
 seed: 0
 
@@ -10,17 +10,17 @@ seed: 0
 generative:
   p_common: 0.5
 
-  mu0: 10.0                     # spatial prior mean on hand position
-  sigma0_sq: 625.0             # hand sd 10 deg
+  mu0: 0.0                     # spatial prior mean on hand position
+  sigma0_sq: 100.0             # hand sd 10 deg
 
-  eye_mu: 10.0
+  eye_mu: 0.0
   eye_sigma_sq: 81.0           # eye sd 9 deg
 
   # Per-trial measurement noise, drawn uniform and independently of C.
   # Narrow ranges (see header). sd in brackets.
-  sigma2_vis_range:  [1.0, 49]     # sd 1.0-1.1 deg
-  sigma2_prop_range: [4.0, 64]     # sd 2.0-2.1 deg
-  sigma2_eye_range:  [1, 49]     # sd 1.9-2.0 deg
+  sigma2_vis_range:  [1.0, 1.2]     # sd 1.0-1.1 deg
+  sigma2_prop_range: [4.0, 4.5]     # sd 2.0-2.1 deg
+  sigma2_eye_range:  [3.7, 4.2]     # sd 1.9-2.0 deg
 
 # --------------------------------------------------------------------------- #
 # ENCODING (scalar measurements -> population codes = the network input)
@@ -64,14 +64,8 @@ training:
 # ANALYSIS
 # --------------------------------------------------------------------------- #
 analysis:
-  # Bin centres of the disparity curves (figures 03/04/05/12, manuscript Fig. 3A/C,
-  # the conditioned-bias flag); trials go to the nearest centre.
-  # 2-deg steps across the transition (|d| < 12 holds 80 % of the trials on this
-  # domain, 99 % lie below 34 deg), ending at +-30 so no bin rests on a few dozen
-  # trials. The analysis block is not a training parameter -- 03_analyze.py
-  # --config applies a change to an existing run without retraining.
   disparity_grid: [-30, -20, -15, -12, -10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10, 12, 15, 20, 30]
-  reliability_levels: [1.0, 3, 6]   # must lie inside sigma2_vis_range; with this
+  reliability_levels: [1.0, 1.1, 1.2]   # must lie inside sigma2_vis_range; with this
                                         # range figure 05's levels differ by little
   ridge_alpha: 1.0
   decoder_test_size: 0.25

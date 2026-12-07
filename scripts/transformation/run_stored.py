@@ -55,7 +55,7 @@ def main(a):
         if full:
             save_json({k: v for k, v in res.items() if k != "_arrays"}, STORED / "numbers_flagship.json")
             np.savez_compressed(STORED / "curves_flagship.npz", **res["_arrays"])
-        print(f"  {name}: acc net {row['R0.accuracy_net']:.3f} R0 {row['R0.accuracy_R0']:.3f} R1 {row['R1.accuracy_R1']:.3f} | "
+        print(f"  {name}: acc net {row['R0.accuracy_net']:.3f} R0 {row['R0.accuracy_R0']:.3f} | "
               f"frame index {row['frame.decision_frame_index_net']:.2f} | eye gain {row['partials.eye_gain_net_median']:.3f} | "
               f"leak {row['partials.leak_d_muprop_dxeye_segregated_median']:+.3f} | opp {row['units.n_opposite']} | {time.time() - t0:.1f} s", flush=True)
         save_json({"rows": rows, "aggregated": aggregate(rows)}, STORED / "seeds.json")

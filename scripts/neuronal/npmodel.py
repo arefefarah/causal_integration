@@ -1,19 +1,4 @@
-"""Torch-free access to a trained checkpoint, for analyses run on a machine
-without torch.
 
-`load_checkpoint_np(path)` reads the zip that `torch.save` wrote and rebuilds
-every tensor as a numpy array; `NpNet` is the forward pass of `models.Net`
-in numpy, with the same standardiser, sigmoid hidden layers, linear read-out
-and softplus on the variance columns. `predict`, `hidden` and `lesion_predict`
-mirror `models.predict`, `models.hidden_activations` and `analysis.lesion`.
-Validated against results/<run>/analysis.npz: the numpy predictions on the
-stored test split match the torch predictions to float32 rounding.
-
-The `cmsi` package pulls torch in through its __init__; `stub_cmsi()` registers
-empty package objects for the levels whose files we import directly, so
-style, manuscript, encoding, generative, causal, decoding and behavior load
-without it.
-"""
 
 import io
 import pickle

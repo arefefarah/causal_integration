@@ -59,8 +59,6 @@ def load_dataset(path):
 def save_checkpoint(model, cfg, history, splits, path):
     """Save weights together with the config and the exact train/val/test split.
 
-    Storing the splits is what lets a later analysis script evaluate on the same
-    held-out trials the model was actually validated against.
     """
     import torch
 

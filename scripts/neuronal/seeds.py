@@ -268,10 +268,7 @@ def analyse_one(name, grid, control, record=None):
 
 
 def analyse(run, runs=None, n=None, control="pcommon1", budget=None):
-    """Analyse the run's seeds (or `runs`), reusing per_seed caches and
-    recomputing those that are out of date. `budget` (seconds) stops
-    computing new records after that long and aggregates what exists, so a
-    long job can be done in several calls."""
+
     import time
     out = out_dir(run) / K_SEEDS
     (out / "per_seed").mkdir(parents=True, exist_ok=True)
@@ -476,11 +473,7 @@ def _strip(ax, pos, v, color, seed_):
 
 
 def unit_class_panels(u, label, narrow=False):
-    """The two unit-class panels of the paper's unit figure, as draw
-    functions `fn(ax=None)`: A the congruency index pooled over every unit of
-    every network, coloured by class; B the counts per class, one point per
-    network, box over seeds, mean ± sd written above. `narrow`: short titles,
-    and A's per-class labels, which B repeats, left off."""
+
     n = u["n"]
 
     def pA(ax=None):
@@ -566,16 +559,7 @@ SWEEP_COLORS = {"vis": COLORS["visual"], "prop": COLORS["prop"]}
 
 
 def canonical_curves(rv, rp, positions, orient="dominant"):
-    """Each unit's two curves on one footing: shifted by the unit's mean over
-    both sweeps and scaled by its range over both sweeps (so the larger sweep
-    spans about 1 and the relative amplitude of the two sweeps is kept), and
-    the position axis of BOTH sweeps reversed when the orienting sweep falls
-    with position, so that left- and right-preferring units of one shape are
-    one pattern. orient="dominant": the sweep with the larger range (used for
-    the clustering, where the weaker sweep may have no slope to orient by);
-    orient="vis": the visual sweep (used to draw the congruent and opposite
-    classes, where both sweeps have a slope and the opposite class is only
-    legible with one sweep fixed to rise). rv, rp: units x positions."""
+
     rv, rp = np.asarray(rv, float), np.asarray(rp, float)
     x = np.concatenate([rv, rp], 1)
     x = x - x.mean(1, keepdims=True)
@@ -594,17 +578,7 @@ def canonical_curves(rv, rp, positions, orient="dominant"):
 
 
 def patterns(run, k=5, control="pcommon1", budget=None, k_range=range(2, 11)):
-    """The most common tuning patterns of the intermediate units over the seeds: the
-    canonical curves of every intermediate unit of every network (82 values: the two
-    sweeps, see canonical_curves) are partitioned by k-means into k patterns
-    (10 restarts, seed 0), which are reported by size: share of the intermediate
-    units, mean congruency index, mean sweep ranges, the share of networks
-    with at least one unit of the pattern and the units per network, and the
-    pattern's mean ± sd curves. The silhouette of the partition for every k in
-    k_range (on 2000 units, seed 0) is recorded so the choice of k can be
-    judged: the variation is continuous, so the partition is descriptive.
-    Writes mixed_patterns/numbers.json, labels.npz (the pattern of every unit)
-    and the figure (figS_mixed_patterns in the manuscript folder)."""
+    "The most common tuning patterns of the intermediate units over the seeds"
     from sklearn.cluster import KMeans
     from sklearn.metrics import silhouette_score
     T = collect_tuning(run, control=control, budget=budget)
@@ -744,26 +718,13 @@ def patterns_figure(run, numbers=None):
 
 
 # --------------------------------------------------------------------------- #
-# The manuscript's unit figure: the tuning patterns of the 100
-# seeds in one row of small panels (A, B the congruent and opposite classes,
-# C-F the four largest intermediate patterns) over the unit classes of the same seeds
-# (G-I, the three panels of `unit_class_panels`; J, opposite units of the
-# causal networks against their always-fuse twins). The one-network version
-# (run.py units: three example units; counts per network, per prior and
-# against the twin) is the supporting figure figS_units_network.
-# --------------------------------------------------------------------------- #
 TOP_ROW = {"height": 1.9, "gap": 0.2, "xlabel": 0.42, "title": 0.33}   # inches
 TOP_FONT = {"tick": 7, "label": 7, "title": 7.5, "note": 6.2, "legend": 6.2}
 N_MIXED_SHOWN = 4                      # intermediate patterns in the top row, by size
 
 
 def _twin_panel(run):
-    """Opposite and congruent units of each causal network against its
-    always-fuse twin, from <run>/.../units/numbers.json (written by
-    scripts/neuronal/run.py units: `runs` and `twins`): per prior, four bars,
-    opposite (red) and congruent (blue), the causal network dark and its twin
-    light; dotted in the class colour, the always-fuse control. None when that
-    file is missing."""
+
     from matplotlib.patches import Patch
     f = out_dir(run) / "units" / "numbers.json"
     if not f.exists():
@@ -803,12 +764,7 @@ def _twin_panel(run):
 
 
 def units_paper_figure(run, u=None, label=None, numbers=None):
-    """fig8_units_seeds: six small tuning-pattern panels (7.5 in across) over
-    two unit-class panels (all units, classes per network) and, when
-    units/numbers.json exists, the causal-vs-twin opposite-unit counts, in
-    standard cells (2.5 x 2.5 in), 7.5 x 4.4 in in all.
-    `u` is the `units` aggregate of lesion_seeds/numbers.json; `numbers` the
-    mixed_patterns/numbers.json of the same run."""
+
     from cmsi.viz.manuscript import CELL_SQUARE, PANEL_MARGIN, cell_axes
     from cmsi.viz.style import exact_frame, label_panels
     from matplotlib import pyplot as plt

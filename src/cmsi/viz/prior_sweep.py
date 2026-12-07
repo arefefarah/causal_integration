@@ -1,16 +1,4 @@
-"""The cross-prior figure (design SS9.3).
-
-One publication figure, two panels:
-
-    A  implied fusion weight vs disparity, one curve per prior
-    B  network transition midpoint against the analytical midpoint
-
-`hump_panel` below is the separate variance-hump diagnostic.
-
-Colour encodes the prior, which is an ordered magnitude, so it uses a single
-sequential hue ramp (light = low prior, dark = high) rather than categorical
-hues. The analytical prediction is always the dashed/open series in the same
-ramp position, so a reader compares like with like within each prior.
+"""The cross-prior figure
 """
 
 import numpy as np
@@ -95,9 +83,6 @@ def figure(rows, curves, figsize=SIZE["pair"]):
     mo = np.array([r["midpoint_opt"] for r in rows])
     ok = np.isfinite(mn) & np.isfinite(mo)
     if not ok.any():
-        # Every logistic fit was rejected (undertrained networks, or priors so
-        # extreme there is no transition to find). Say so on the panel rather
-        # than crashing -- the rest of the figure is still informative.
         axB.text(0.5, 0.5, "no usable transition fit\n(see sweep.json)",
                  ha="center", va="center", transform=axB.transAxes,
                  fontsize=10, color="#8B96A8")
@@ -164,15 +149,8 @@ def hump_panel(rows, ax=None):
     return ax
 
 
-# --------------------------------------------------------------------------- #
-# The manuscript version, on the standard cells (viz/manuscript.py)
-# --------------------------------------------------------------------------- #
-FOLDER = FIG_SWEEP                  # results/manuscript/fig6_prior_sweep/fig6_prior_sweep.*
-COLORBAR_RESERVE = 0.62                      # in, carved from A's axes width
-# B is square: its axes are as wide as the standard axes are tall, so the
-# identity line runs at 45 degrees. The rest of B's wide cell, right of the
-# axes, holds B's legend, which inside a square axes would cover the identity
-# line or the top point.
+FOLDER = FIG_SWEEP
+COLORBAR_RESERVE = 0.62
 B_SIDE = CELL_WIDE[1] - PANEL_MARGIN["bottom"] - PANEL_MARGIN["top"]              # 1.75 in
 B_RESERVE = CELL_WIDE[0] - PANEL_MARGIN["left"] - PANEL_MARGIN["right"] - B_SIDE  # in, right of B
 
@@ -189,17 +167,7 @@ def _ci95(row):
 
 
 def manuscript_figure(rows, curves):
-    """A + B: two CELL_WIDE cells in one row -> 7.5 x 2.5 in; B's axes are
-    square (B_SIDE), with B's legend beside them inside B's cell. B's error
-    bars are the 95 % confidence interval of each mean over networks
-    (`_ci95`).
 
-    Same content as `figure`, restyled to the standard: 8/9-pt text, 12-pt
-    panel letters, absolute margins shared with every other manuscript figure.
-    The colourbar lives inside A's cell, carved from the axes width, so the
-    cell's outer margins are untouched. Labels avoid subscripts (a mathtext
-    subscript would be set at 6.3 pt): the prior is "common-cause prior".
-    """
     rows = sorted(rows, key=lambda r: r["p_common"])
     priors = [r["p_common"] for r in rows]
     norm, cmap, col = _ramp(priors)
@@ -223,9 +191,7 @@ def manuscript_figure(rows, curves):
                              elinewidth=0.8, alpha=0.55, zorder=3)
             axA.plot(cn, wn, "o-", ms=PANEL_MS - 0.5, lw=PANEL_LW, color=col[p], zorder=4)
     axA.axhline(0.5, lw=0.6, ls=":", color="grey", zorder=1)
-    # headroom above the curves for the legend: the rising flanks
-    # of the high-prior curves reach the upper-left corner, so the legend
-    # sits above 1 and the ticks stop at 1
+
     axA.set(ylim=(-0.06, 1.32), xlim=(-31, 31), yticks=[0, 0.2, 0.4, 0.6, 0.8, 1.0])
     # short labels: in a wide cell with the colourbar reserve the axes are
     # 2.5 in across, and a longer legend would sit on the 0.9 curve

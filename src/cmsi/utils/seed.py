@@ -8,8 +8,6 @@ import numpy as np
 def seed_everything(seed):
     """Seed python / numpy / torch and return a fresh numpy Generator.
 
-    Prefer the returned generator over the global numpy RNG: passing it around
-    explicitly is what makes a run reproducible regardless of import order.
     """
     random.seed(seed)
     np.random.seed(seed)

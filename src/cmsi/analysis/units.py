@@ -1,22 +1,4 @@
-"""Unit-level analyses of the hidden layers (design SS7.5).
-
-Congruent/opposite classification follows the logic of Rideaux, Storrs,
-Maiello & Welchman (2021): sweep the visual and the proprioceptive position
-independently, correlate each unit's two tuning curves, and call a unit
-congruent when they co-vary (same preferred direction in both cues) and
-opposite when they anti-vary. The secondary claim of the design is that the
-congruent-minus-opposite activity balance carries p(C=1|x); `balance` tests
-it and `lesion` asks what the readout loses without each subpopulation.
-
-`rf_shift` is the continuity analysis from the published paper: sweep visual
-position at several eye positions and measure how much each unit's preferred
-SPATIAL position shifts with the eye. In spatial coordinates a retinal code
-shifts with gain -1, a body/spatial code with gain 0; partial shifts are the
-interesting intermediate case. Peak response vs eye position is the gain field.
-
-All sweeps are built on noiseless rates (poisson_noise off) at a fixed,
-mid-range reliability: tuning is a property of the deterministic mapping, and
-Poisson noise would only blur the correlation.
+"""Unit-level analyses of the hidden layers
 """
 
 import numpy as np
@@ -53,12 +35,6 @@ def tuning_curves(model, encoders, cfg, positions=None, layer="msl", eye=0.0):
     """Each hidden unit's noiseless response to a visual sweep and to a
     proprioceptive sweep (the other cue held at spatial 0, the eye at `eye`).
 
-    The sweeps are in SPATIAL coordinates: the visual cue is encoded
-    retinally as x_vis = s - eye with x_eye = eye, so with eye = 0 (the
-    default, and every network whose eye_mu is 0) this is the retinal sweep
-    it always was, and for a network trained with the eyes centred elsewhere
-    (an eye_mu sweep) `eye` = its eye_mu probes it inside its trained range.
-
     Returns (positions, resp_vis, resp_prop), responses (n_positions, n_units).
     """
     gen, enc = cfg["generative"], cfg["encoding"]
@@ -79,13 +55,7 @@ def tuning_curves(model, encoders, cfg, positions=None, layer="msl", eye=0.0):
 
 
 def congruency(model, encoders, cfg, positions=None, layer="msl", threshold=0.5, eye=0.0):
-    """Classify units as congruent / opposite / untuned (SS7.5).
-
-    Congruency index = Pearson correlation between a unit's visual-sweep and
-    proprioceptive-sweep tuning curves (Rideaux's congruency logic): > threshold
-    is congruent, < -threshold opposite. Units whose response barely moves over
-    either sweep are untuned and excluded from the balance. `eye` is where
-    the eye is held during the sweeps (tuning_curves).
+    """Classify units as congruent / opposite / untuned
     """
     positions, rv, rp = tuning_curves(model, encoders, cfg, positions, layer, eye=eye)
     n_units = rv.shape[1]
@@ -110,9 +80,6 @@ def congruency(model, encoders, cfg, positions=None, layer="msl", threshold=0.5,
 def balance(acts_layer, classes, post):
     """Does the congruent-minus-opposite activity balance carry p(C=1|x)?
 
-    Per trial: mean activity of congruent units minus mean activity of opposite
-    units; correlate with the analytical posterior. Returns the correlation,
-    the slope of post on balance, and r2 of a 1-D linear read-out.
     """
     con = classes == "congruent"
     opp = classes == "opposite"
@@ -152,23 +119,6 @@ def msl_activations(model, X, batch_size=4096):
 @torch.no_grad()
 def lesion(model, X, unit_mask, mode="mean", clamp_to=None, batch_size=4096):
     """Predictions with a subset of LAST-hidden-layer (MSL) units ablated.
-
-    unit_mask: boolean, True = keep, False = ablate.
-
-    mode="mean" (default): each ablated unit is CLAMPED TO ITS MEAN activation
-    across the trials in X. This removes the unit's *information* -- it no
-    longer varies with the trial -- while leaving the read-out's operating
-    point intact.
-
-    mode="zero": each ablated unit is set to 0. Kept for comparison, but it is
-    the wrong ablation for a sigmoid layer and will overstate every effect. A
-    sigmoid unit's resting output is nowhere near 0 (in practice the per-unit
-    means run 0.01-0.99, median ~0.4), so forcing it to 0 does not remove the
-    unit -- it injects a large constant perturbation that the read-out's
-    weights and biases were never calibrated for. The damage then reflects the
-    size of that perturbation, not the unit's role.
-
-    clamp_to: optional per-unit values to clamp to instead of the mean of X.
     """
     model.eval()
     device = next(model.parameters()).device
@@ -205,20 +155,7 @@ def _rmse(pred, target):
 
 def lesion_comparison(model, X, classes, target, mode="mean",
                       n_random=200, seed=0):
-    """Ablate each subpopulation, against a SIZE-MATCHED RANDOM baseline (SS7.5).
-
-    The baseline is what makes this interpretable. Ablating any k of the 64 MSL
-    units costs something; the question is whether ablating *these* k costs more
-    than ablating k arbitrary ones. For each subpopulation of size k we draw
-    `n_random` random subsets of the same size, ablate each, and report where
-    the real lesion falls in that null distribution:
-
-        z          (rmse - null_mean) / null_sd
-        percentile fraction of random lesions that hurt LESS
-
-    A subpopulation is only "special" if it sits well out in the upper tail.
-    Without this baseline the raw damage number says nothing: it is dominated
-    by how many units were removed.
+    """Ablate each subpopulation, against a SIZE-MATCHED RANDOM baseline
     """
     from cmsi.models.network import predict
     rng = np.random.default_rng(seed)
@@ -267,12 +204,6 @@ def rf_shift(model, encoders, cfg, eye_positions=None, vis_positions=None,
              layer="msl"):
     """Preferred-position shift with eye position, in SPATIAL coordinates.
 
-    For each eye position e the visual sweep is presented in spatial
-    coordinates s and encoded retinally (x_vis = s - e, x_eye = e). A unit
-    whose preferred s does not move with e carries a spatial (body) code
-    (shift gain 0); one whose preferred s moves as +e keeps a retinal code
-    (gain +1 in spatial terms). Also returns the gain field: peak response vs
-    eye position, per unit.
     """
     gen, enc = cfg["generative"], cfg["encoding"]
     if eye_positions is None:

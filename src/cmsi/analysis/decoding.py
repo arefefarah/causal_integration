@@ -1,10 +1,3 @@
-"""What does the population carry, independent of the readout?
-
-A separate linear decoder fitted from a hidden layer to some latent answers a
-different question from the readout's accuracy: not "was it trained to output
-this?" but "is it represented at all?". Running it on the always-fuse twin, which
-was never asked for anything causal, is the emergent-vs-imposed test.
-"""
 
 import numpy as np
 from sklearn.linear_model import Ridge
@@ -15,9 +8,6 @@ from sklearn.model_selection import train_test_split
 def decode(activations, target, alpha=1.0, test_size=0.25, seed=0):
     """Ridge-decode a scalar target from a layer. Held-out r2, slope, predictions.
 
-    The returned predictions cover only the decoder's own test split, so they do
-    not line up with the trials you passed in -- use `index` if you need to match
-    them back up.
     """
     idx = np.arange(len(target))
     x_tr, x_te, y_tr, y_te, _, idx_te = train_test_split(

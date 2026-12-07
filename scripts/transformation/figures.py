@@ -1,20 +1,3 @@
-"""The figures of the transformation -> causal inference investigation, on the
-manuscript's standard panel (cmsi.viz.manuscript), saved as png / tif / svg
-under results/transformation_investigation/figures/<name>/ (never to
-results/manuscript/: the figures join the paper only if you decide so).
-
-    python scripts/transformation/figures.py            # every figure the stored numbers allow
-
-Figures (one per channel of the plan):
-    figS_transformation_uncertainty   A: eye-noise sweep (sd 0.3 ... 1000): window, weights, accuracy, hump, slopes
-    figS_eye_reliability              B: the wide-reliability network: the eye signal's reliability trial by trial
-    figS_transformation_error         C: natural and injected eye-signal errors; gain errors
-    figS_decision_frame               D: body-frame vs retinal disparity; leakage; shared error; across eye spreads
-    figS_eye_gain                     E: effective eye gain vs the observer's k; the (1-k) eye bias
-    figS_transformation_cost          F: the three gaps (net-R0, R0-R1, R2) and the unit classes across levels
-    figS_eye_eccentricity             A (second lever): eccentricity-dependent eye noise, by |eye|
-    figS_units_frame                  G: the opposite units' displacement index against the observer's 1 - k; Bayes-frame shares, causal vs twin
-"""
 
 import json
 import sys
@@ -37,7 +20,7 @@ from cmsi.viz.manuscript import (  # noqa: E402
 from cmsi.viz.style import COLORS, apply_style, save_figures  # noqa: E402
 
 FIGS = OUT / "figures"
-C_NET, C_R0, C_R1, C_R2 = COLORS["network"], "#111418", "#8c8c8c", "#2ca02c"
+C_NET, C_R0, C_R2 = COLORS["network"], "#111418", "#2ca02c"
 C_VIS, C_PROP, C_TWIN = COLORS["visual"], COLORS["prop"], COLORS["twin"]
 CLS = {"congruent": "#1f77b4", "opposite": "#d62728", "mixed": "#ccbb44"}
 
@@ -97,7 +80,6 @@ def fig_uncertainty(D):
 
     def pA(ax):
         panel_axes(ax)
-        _series(ax, lv, "R1.crossing_R1", C_R1, "true-eye observer R1", marker="s", ls="--")
         _series(ax, lv, "R0.crossing_R0", C_R0, "own observer R0", marker="s", ls="--")
         _series(ax, lv, "R0.crossing_net", C_NET, "network")
         _xcat(ax, lv, xl)
@@ -105,8 +87,7 @@ def fig_uncertainty(D):
 
     def pB(ax):
         panel_axes(ax)
-        _series(ax, lv, "R1.fused_visual_weight_R1", C_R1, "R1, weight on vision in fusion", marker="s", ls="--")
-        _series(ax, lv, "R1.fused_visual_weight_R0", C_R0, "R0, weight on vision in fusion", marker="s", ls="--")
+        _series(ax, lv, "R0.fused_visual_weight_R0", C_R0, "R0, weight on vision in fusion", marker="s", ls="--")
         _series(ax, lv, "R0.fusion_R0", "#555555", "R0 fusion (|d| ≤ 2°)", marker="^", ls=":")
         _series(ax, lv, "R0.fusion_net", C_NET, "network fusion (|d| ≤ 2°)", marker="^")
         ax.set_ylim(0, 1.3)
@@ -116,7 +97,6 @@ def fig_uncertainty(D):
 
     def pC(ax):
         panel_axes(ax)
-        _series(ax, lv, "R1.accuracy_R1", C_R1, "R1 (true eye)", marker="s", ls="--")
         _series(ax, lv, "R0.accuracy_R0", C_R0, "R0 (own observer)", marker="s", ls="--")
         _series(ax, lv, "R0.accuracy_net", C_NET, "network")
         ax.axhline(0.5, lw=0.6, ls=":", color="grey")
@@ -229,7 +209,7 @@ def fig_error(D):
         panel_axes(ax)
         rows = F["terr"]["fusion_true_by_abs_terr"][:4]
         x = np.arange(len(rows))
-        for key, col, lab, mk in (("fusion_true_R1", C_R1, "true-eye observer R1", "s"), ("fusion_true_R0", C_R0, "own observer R0", "s"), ("fusion_true_net", C_NET, "network", "o")):
+        for key, col, lab, mk in (("fusion_true_R0", C_R0, "own observer R0", "s"), ("fusion_true_net", C_NET, "network", "o")):
             y = np.array([g(f"terr.{key.replace('fusion_true', 'fusion_true')}_{r['lo']:g}_{r['hi']:g}")[0] for r in rows])
             e = np.array([g(f"terr.{key}_{r['lo']:g}_{r['hi']:g}")[1] for r in rows])
             if np.all(np.isnan(y)):
@@ -437,10 +417,8 @@ def fig_cost(D):
         panel_axes(ax)
         if lv:
             d1 = [a["R0.accuracy_R0"] - a["R0.accuracy_net"] for a in lv]
-            d2 = [a["R1.accuracy_R1"] - a["R0.accuracy_R0"] for a in lv]
             x = np.arange(len(lv))
-            ax.bar(x - 0.18, d2, width=0.36, color=C_R0, label="R1 − R0 (Bayes)")
-            ax.bar(x + 0.18, d1, width=0.36, color=C_NET, label="R0 − network")
+            ax.bar(x, d1, width=0.5, color=C_NET, label="R0 − network")
             _xcat(ax, lv, xl)
         ax.axhline(0, lw=0.6, color="grey")
         ax.set_ylim(top=ax.get_ylim()[1] * 1.35)

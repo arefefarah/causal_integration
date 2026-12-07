@@ -21,7 +21,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from inv_common import OUT, RUNS, load_run, save_json  # noqa: E402
+from inv_common import EXCLUDED_LEVELS, OUT, RUNS, load_run, save_json  # noqa: E402
 
 from transformation import analyse, flatten, units_block  # noqa: E402
 
@@ -50,7 +50,8 @@ def main(a):
     LEVELS.mkdir(parents=True, exist_ok=True)
     (LEVELS / "numbers").mkdir(exist_ok=True)
     manifest = json.loads((RUNS / "manifest.json").read_text())
-    causal = [m for m in manifest if not m["twin"] and (a.param is None or m["param"] == a.param)]
+    causal = [m for m in manifest if not m["twin"] and (a.param is None or m["param"] == a.param)
+              and (m["param"], float(m["level"])) not in EXCLUDED_LEVELS]
     twins = {m["name"]: m for m in manifest if m["twin"]}
     rows_path = LEVELS / "rows.json"
     rows = json.loads(rows_path.read_text()) if rows_path.exists() and a.resume else []
@@ -83,7 +84,7 @@ def main(a):
         save_json(rows, rows_path)
         save_json(aggregate(rows), LEVELS / "aggregated.json")
         print(f"  {m['name']}: k {row['basic.k']:.3f} var_vis_body {row['basic.var_vis_body']:.2f} | acc net {row['R0.accuracy_net']:.3f} "
-              f"R0 {row['R0.accuracy_R0']:.3f} R1 {row['R1.accuracy_R1']:.3f} | cross net/R0/R1 {row['R0.crossing_net']:.2f}/{row['R0.crossing_R0']:.2f}/{row['R1.crossing_R1']:.2f} "
+              f"R0 {row['R0.accuracy_R0']:.3f} | cross net/R0 {row['R0.crossing_net']:.2f}/{row['R0.crossing_R0']:.2f} "
               f"| gain {row['partials.eye_gain_net_median']:.3f} (k {row['partials.eye_gain_k_observer']:.3f}) | frame {row['frame.decision_frame_index_net']:.2f} "
               f"| opp {row['units.n_opposite']} twin {row.get('twin.n_opposite')} | {time.time() - t0:.0f} s", flush=True)
     print(f"wrote {LEVELS}")

@@ -4,7 +4,6 @@
 returns one nested dict, one entry per channel:
 
     R0        the network against its own observer (the repo's statistics)
-    R1        the transformation-free observer (true eye) on the same trials
     terr      the transformation's error t_err = eye_hat - eye and what it does
               to the causal decision (channel C, natural noise; channel F by |eye|)
     frame     the frame the decision is made in (channel D)
@@ -94,6 +93,8 @@ def r0_block(b, pred, w, wp, obs):
     f_o, s_o = _fs(ad, post)
     target = np.stack([d[k] for k in n], axis=1)
     C = d["C"]
+    gen = b["cfg"]["generative"]
+    near = np.abs(d["s_vis"] - d["s_prop"]) <= TRUE_NEAR
     return {"weight_vs_post_slope": cmp_v["slope"], "weight_vs_post_r2": cmp_v["r2"],
             "posreg_slope_vis": reg_v["slope"], "posreg_slope_prop": reg_p["slope"],
             "midpoint_net": mid_n, "sharpness_net": k_n, "midpoint_R0": mid_o, "sharpness_R0": k_o,
@@ -107,32 +108,12 @@ def r0_block(b, pred, w, wp, obs):
             "accuracy_net": _acc(w, C), "accuracy_R0": _acc(post, C),
             "accuracy_net_hand": _acc(wp, C),
             "agreement_net_R0": float(np.mean((w > 0.5) == (post > 0.5))),
-            "mean_post": float(post.mean()), "realized_c1": float(np.mean(C == 1))}
+            "mean_post": float(post.mean()), "realized_c1": float(np.mean(C == 1)),
+            "post_true_common_R0": float(post[near].mean()), "w_true_common_net": float(np.nanmean(w[near])),
+            "fused_visual_weight_R0": float(np.mean((1 / obs["var_vis_body"]) / (1 / obs["var_vis_body"] + 1 / d["sig2_prop"] + 1 / gen["sigma0_sq"])))}
 
 
-def r1_block(b, w, obs):
-    """The transformation-free observer R1 on the same trials."""
-    d, gen = b["d"], b["cfg"]["generative"]
-    t = trial_dict(d)
-    free = observer_on(t, gen, eye_known=True)
-    post, pf, C = obs["post_c1"], free["post_c1"], d["C"]
-    flip = (post > 0.5) != (pf > 0.5)
-    ok = np.isfinite(w)
-    near = np.abs(d["s_vis"] - d["s_prop"]) <= TRUE_NEAR
-    mid_f, k_f = transition_fit(np.abs(free["disparity"]), pf)
-    return {"accuracy_R1": _acc(pf, C), "midpoint_R1": mid_f, "sharpness_R1": k_f,
-            "crossing_R1": crossing(free["disparity"], pf),
-            "flip_rate_R0_vs_R1": float(flip.mean()),
-            "net_sides_with_R0_on_flips": float(np.mean((w[flip & ok] > 0.5) == (post[flip & ok] > 0.5))),
-            "net_sides_with_R1_on_flips": float(np.mean((w[flip & ok] > 0.5) == (pf[flip & ok] > 0.5))),
-            "post_true_common_R0": float(post[near].mean()), "post_true_common_R1": float(pf[near].mean()),
-            "w_true_common_net": float(np.nanmean(w[near])),
-            "fused_visual_weight_R0": float(np.mean((1 / obs["var_vis_body"]) / (1 / obs["var_vis_body"] + 1 / d["sig2_prop"] + 1 / gen["sigma0_sq"]))),
-            "fused_visual_weight_R1": float(np.mean((1 / d["sig2_vis"]) / (1 / d["sig2_vis"] + 1 / d["sig2_prop"] + 1 / gen["sigma0_sq"]))),
-            "_post_free": pf}
-
-
-def terr_block(b, pred, w, obs, post_free):
+def terr_block(b, pred, w, obs):
     d, gen, n = b["d"], b["cfg"]["generative"], b["names"]
     iv, ip = n.index("mu_vis"), n.index("mu_prop")
     t_err, k = transformation_error(d, gen)
@@ -146,7 +127,6 @@ def terr_block(b, pred, w, obs, post_free):
         rows.append({"lo": float(lo), "hi": float(hi), "n": int(m.sum()),
                      "fusion_net": float(w[m].mean()) if m.sum() >= 20 else np.nan,
                      "fusion_R0": float(post[m].mean()) if m.sum() >= 20 else np.nan,
-                     "fusion_R1": float(post_free[m].mean()) if m.sum() >= 20 else np.nan,
                      "accuracy_net": _acc(w[m], C[m]) if m.sum() >= 20 else np.nan,
                      "accuracy_R0": _acc(post[m], C[m]) if m.sum() >= 20 else np.nan})
     m = near & ok
@@ -159,7 +139,6 @@ def terr_block(b, pred, w, obs, post_free):
         m = ok & (np.abs(d["eye"]) >= lo) & (np.abs(d["eye"]) < hi)
         ecc.append({"lo": float(lo), "hi": float(hi), "n": int(m.sum()),
                     "accuracy_net": _acc(w[m], C[m]), "accuracy_R0": _acc(post[m], C[m]),
-                    "accuracy_R1": _acc(post_free[m], C[m]),
                     "residual_w": float(r[m].mean()),
                     "abs_err_mu_vis": float(np.abs(pred[m, iv] - d["mu_vis"][m]).mean()),
                     "abs_err_mu_prop": float(np.abs(pred[m, ip] - d["mu_prop"][m]).mean()),
@@ -366,7 +345,7 @@ def eyerel_block(b, w, obs, n_bins=8):
 
 def ecc_block(b, w, obs):
     """Channel A, eccentricity lever: the fusion window and fusion within bins
-    of |eye|, network vs own observer (R1 is flat in |eye| by construction).
+    of |eye|, network vs own observer.
     With eccentricity-dependent eye noise the observer's window widens with
     |eye|; with constant noise it does not."""
     d, gen = b["d"], b["cfg"]["generative"]
@@ -478,10 +457,7 @@ def analyse(b, do_eps=True, do_beta=True, do_units=True, do_eyerel=True, do_di=T
     w, wp, flags = hybrid_reads(b, pred, obs)
     out = {"basic": _basic(b)}
     out["R0"] = r0_block(b, pred, w, wp, obs)
-    r1 = r1_block(b, w, obs)
-    post_free = r1.pop("_post_free")
-    out["R1"] = r1
-    out["terr"] = terr_block(b, pred, w, obs, post_free)
+    out["terr"] = terr_block(b, pred, w, obs)
     out["frame"] = frame_block(b, w, obs)
     out["partials"] = partials_block(b, obs)
     if do_eps:
@@ -494,7 +470,7 @@ def analyse(b, do_eps=True, do_beta=True, do_units=True, do_eyerel=True, do_di=T
         out["eyerel"] = eyerel_block(b, w, obs)
     if do_units:
         out["units"] = units_block(b, di=do_di)
-    out["_arrays"] = {"w": w, "post": obs["post_c1"], "post_free": post_free, "disparity": obs["disparity"],
+    out["_arrays"] = {"w": w, "post": obs["post_c1"], "disparity": obs["disparity"],
                       "retinal_disparity": d["x_vis"] - d["x_prop"], "true_disparity": d["s_vis"] - d["s_prop"],
                       "eye": d["eye"], "t_err": transformation_error(d, b["cfg"]["generative"])[0], "C": d["C"],
                       "sig2_eye": d["sig2_eye"], "sig2_vis": d["sig2_vis"], "x_eye": d["x_eye"],
@@ -505,7 +481,7 @@ def analyse(b, do_eps=True, do_beta=True, do_units=True, do_eyerel=True, do_di=T
 def flatten(res):
     """The scalar summary of analyse() as one flat row (for tables and sweeps)."""
     row = {}
-    for sec in ("basic", "R0", "R1", "frame", "partials", "silence"):
+    for sec in ("basic", "R0", "frame", "partials", "silence"):
         for k, v in res.get(sec, {}).items():
             if isinstance(v, (int, float, str, np.floating, np.integer)) and not k.startswith("_"):
                 row[f"{sec}.{k}"] = v
@@ -517,7 +493,7 @@ def flatten(res):
         row["terr.residual_on_eye"] = t["residual_on_1_xeye_eye"][2]
     for r in t.get("fusion_true_by_abs_terr", []):
         tag = f"{r['lo']:g}_{r['hi']:g}"
-        row[f"terr.fusion_true_net_{tag}"] = r["fusion_net"]; row[f"terr.fusion_true_R0_{tag}"] = r["fusion_R0"]; row[f"terr.fusion_true_R1_{tag}"] = r["fusion_R1"]
+        row[f"terr.fusion_true_net_{tag}"] = r["fusion_net"]; row[f"terr.fusion_true_R0_{tag}"] = r["fusion_R0"]
     for r in t.get("by_eye_eccentricity", []):
         tag = f"{r['lo']:g}_{r['hi']:g}"
         row[f"terr.acc_net_eye_{tag}"] = r["accuracy_net"]; row[f"terr.acc_R0_eye_{tag}"] = r["accuracy_R0"]

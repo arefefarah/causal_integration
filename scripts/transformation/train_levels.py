@@ -2,16 +2,14 @@
 them as runs (the repo's 07_eye_sweep.py trains the same way but keeps no
 checkpoints).
 
-    python scripts/transformation/train_levels.py --param eye_noise --levels 0.3 1 2 4 8 1000 --seeds 0 1 2 --twin
+    python scripts/transformation/train_levels.py --param eye_noise --levels 0.3 1 2 4 8      --seeds 0 1 2 --twin
     python scripts/transformation/train_levels.py --param eye_sd    --levels 1 3 9 18 27     --seeds 0 1 2 --twin
     python scripts/transformation/train_levels.py --param eye_wide  --levels 16             --seeds 0 1 2 --twin
     python scripts/transformation/train_levels.py --param eye_ecc   --levels 0.01 0.03 0.1  --seeds 0 1 2 --twin
 
-Levers (one generative change to configs/flagship.yaml each):
+Levers (one generative change to configs/main.yaml each):
     eye_noise  the eye signal's noise sd (deg): sigma2_eye_range centred on sd^2 with the
-               flagship's +-6 % width.  sd 0.3 = the near-perfect eye signal (R2),
-               sd 1000 = an uninformative one (R3; the eye population fires nothing and
-               the observer uses the prior).
+               flagship's +-6 % width.  sd 0.3 = the near-perfect eye signal (R2).
     eye_sd     the eye position's spread (deg): eye_sigma_sq = sd^2 (as 07_eye_sweep.py --param eye_sd)
     eye_wide   a wide per-trial eye-noise range inside one network: sigma2_eye_range [1, level]
     eye_ecc    eccentricity-dependent eye noise: sig2_eye_trial = sig2_eye + c * eye^2, with the
@@ -141,7 +139,7 @@ def main(a):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--config", default=str(ROOT / "configs" / "flagship.yaml"))
+    p.add_argument("--config", default=str(ROOT / "configs" / "main.yaml"))
     p.add_argument("--param", required=True, choices=["eye_noise", "eye_sd", "eye_wide", "eye_ecc"])
     p.add_argument("--levels", type=float, nargs="+", required=True)
     p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])

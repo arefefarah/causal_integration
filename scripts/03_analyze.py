@@ -4,29 +4,9 @@
     python scripts/03_analyze.py --run baseline --twin twin      # emergent vs imposed
     python scripts/03_analyze.py --run flagship --control pcommon1
                                  # sigma_out, the read-out noise (SS7.1)
-    python scripts/03_analyze.py --run flagship --config configs/flagship.yaml
+    python scripts/03_analyze.py --run flagship --config configs/main.yaml
                                  # take the analysis block (disparity_grid,
-                                 # reliability_levels, ...) from that file
-                                 # rather than from the checkpoint
-
-Everything is computed on the test split stored in the checkpoint. The
-analysis block is not a training parameter: with --config it comes from the
-yaml given, otherwise from results/<run>/config.yaml, otherwise from the
-checkpoint (utils.analysis_block), and the block used is written back into
-results/<run>/config.yaml and recorded in metrics.json, so stage 4 and the 06
-experiment follow it. Writes:
-
-    results/<run>/metrics.json     every number, for the write-up
-    results/<run>/analysis.npz     the per-trial arrays stage 4 plots,
-                                   including the implied weight of each
-                                   channel on every trial (the hybrid read:
-                                   analysis.hybrid_weight)
-
-Control-run behaviour (SS9.1/SS9.2): when the run's own config has
-p_common == 1 the residual std per output is saved as sigma_out and the target
-reduction to the fused solution is asserted; when p_common == 0 the hand
-output's visual bias is measured and reported (it must be ~0 -- any residual
-bias is a pipeline leak).
+                                 # reliability_levels, ...)
 """
 
 import argparse
@@ -101,12 +81,6 @@ def analyse(run, twin=None, control=None, config=None):
         print(f"\np_common=0 control: visual-bias slope of the hand output = "
               f"{slope:+.4f} (must be ~0; residual bias = pipeline leak)")
 
-    # sigma_out, the read-out noise per output, from the control run if given
-    # (SS7.1): it sets the nominal per-trial uncertainty of the implied
-    # weight. Never fatal -- a missing, stale, or mis-specified control
-    # degrades to this run's own residuals with a loud warning, because on
-    # the flagship those residuals also contain any causal-inference
-    # misweighting and so give a conservative (too large) sigma rather than
     # a wrong answer.
     sig_out = resid_std
     metrics["sigma_out_source"] = "self"
@@ -151,11 +125,6 @@ def analyse(run, twin=None, control=None, config=None):
         dp = d["fused_mu"] - d["seg_prop_mu"]
         post = d["post_c1"]
 
-        # 2a. the implied weight, per channel, on every trial: the HYBRID
-        # read -- the mixture-variance root of the channel's variance output
-        # where that root is unique (Delta^2 <= c, including zero disparity)
-        # and the channel's own position ratio where the variance has two
-        # roots (Delta^2 > c, where the ratio is well conditioned). No filter.
         w, sw_vis, fl_vis = analysis.hybrid_weight(
             pred[:, i_vv], d["fused_var"], d["seg_vis_var"], dv, pred[:, i_vis],
             d["seg_vis_mu"], sig_out[i_vis], sig_out[i_vv])

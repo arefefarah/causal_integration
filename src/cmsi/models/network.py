@@ -4,14 +4,6 @@
           -> hidden 1 ("MSL", multisensory)
           -> linear readout
 
-Heads:
-    "causal"  4 outputs [mu_vis, var_vis, mu_prop, var_prop]  (Kording Eqs. 9/10)
-    "fused"   2 outputs [mu_fused, var_fused] -- the always-fuse control twin,
-              never trained on anything causal-inference-specific
-
-Softplus keeps the variance columns positive; the means stay linear. Input
-standardisation lives inside the model as buffers, so a loaded checkpoint is
-self-contained: hand it raw X and it does the right thing.
 """
 
 import numpy as np

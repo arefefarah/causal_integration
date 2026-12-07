@@ -1,50 +1,4 @@
-"""Stage 7 -- the eye-position sweep: how much does the reference-frame
-transformation change the game?
 
-    python scripts/07_eye_sweep.py --eye-sd 1 3 9 18 27 --seeds 0 1 2 --control pcommon1
-    python scripts/07_eye_sweep.py --replot                      # redraw from the stored results
-
-Trains one network per eye-position spread, changing ONLY `eye_sigma_sq`
-(the variance of the eye position across trials; the flagship's is 81,
-sd 9 deg) -- same visual and proprioceptive inputs, same eye-signal noise,
-same encoders, same architecture, same seed -- and asks how the causal
-behaviour the network implements depends on how much of a reference-frame
-transformation vision needs. With the eyes nearly fixed (sd 1 deg) the
-retinal and the body frame coincide and the eye signal is irrelevant; with
-the eyes moving over sd 27 deg every visual measurement has to be shifted by
-a large, noisily known amount before it can be compared with the hand.
-
-Two things change with the lever, and the analysis keeps them apart. The
-observer changes: shrinking the eye estimate toward its prior gives
-var_eye = 1 / (1/sig2_eye + 1/eye_sigma_sq), so the body-frame visual
-variance sig2_vis + var_eye is 1.1 deg^2 at sd 1 deg and 5.1 deg^2 at sd 27
-deg, the optimal visual weight falls and the posterior's transition moves.
-Every statistic here is therefore reported against the network's OWN
-observer (slopes on the posterior, midpoint against the analytical midpoint,
-fusion and segregation of both), so that "the network does what Bayes says
-for its world" and "the world got harder" are separate readings. The network
-changes: the reference-frame shift it has to learn, measured by the RF-shift
-gain of the multisensory units (0 = spatial code, 1 = retinal), probed at a
-FIXED set of eye positions (+-9 deg, the flagship's) for every network so
-the gains are comparable, and at each network's own +-sd.
-
-The same script sweeps the MEAN eye position instead (`--param eye_mu
---levels 0 10 20 30 40`, the spread kept at the flagship's sd 9 deg): the
-eyes are deviated from straight ahead on average, so the retinal visual
-input is shifted by -eye_mu while the body-frame task is unchanged, and the
-observer barely notices (k = 0.95, the prior mean enters the eye estimate
-with weight 0.05). The unit classes of such a network are measured with
-the eye held at its eye_mu (`analysis.congruency(..., eye=eye_mu)`), i.e.
-inside its trained range, and the RF shift is probed both around its own
-mean (eye_mu +- 9 deg) and around straight ahead (0 +- 9 deg), the latter
-an extrapolation for the shifted networks.
-
-Writes (eye_mu: results/eye_mu_sweep/ and figS_eye_mu_sweep):
-    results/eye_sweep/sweep.json    per-level statistics (rows) and across-seed means (aggregated)
-    results/eye_sweep/curves.npz    per-level weight-vs-disparity curves (+ per-trial arrays, seed 0)
-    results/eye_sweep/figures/      the composed figure and its panels
-    results/manuscript/figS_eye_sweep/   the manuscript copy (standard panel)
-"""
 
 import argparse
 
@@ -497,7 +451,7 @@ def main(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--config", default=str(CONFIGS / "flagship.yaml"), help="base config (default configs/flagship.yaml)")
+    p.add_argument("--config", default=str(CONFIGS / "main.yaml"), help="base config (default configs/main.yaml)")
     p.add_argument("--param", choices=sorted(PARAMS), default="eye_sd",
                    help="the lever: eye_sd (the spread of the eye position; default) or eye_mu (its mean)")
     p.add_argument("--levels", "--eye-sd", dest="levels", type=float, nargs="+", default=None,

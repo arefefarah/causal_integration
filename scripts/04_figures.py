@@ -2,21 +2,8 @@
 
     python scripts/04_figures.py --run baseline
     python scripts/04_figures.py --run baseline --only model
-    python scripts/04_figures.py --run baseline --config configs/flagship.yaml
+    python scripts/04_figures.py --run baseline --config configs/main.yaml
 
-Reads what stages 1-3 already computed, so this is cheap to re-run while you
-fiddle with a panel. The analysis block (disparity_grid, reliability_levels)
-comes from --config when given, else from results/<run>/config.yaml as stage
-3 left it, else from the checkpoint (utils.analysis_block). Figures go to:
-
-    results/<run>/figures/inputs      what the network is shown
-    results/<run>/figures/training    did it converge
-    results/<run>/figures/model       network vs analytical observer
-    results/manuscript/<figure>/      the manuscript figures built from this
-                                      run, one folder per figure, on the
-                                      standard panel (viz/manuscript.py);
-                                      results/manuscript_<run>/ for a run
-                                      other than the flagship
 """
 
 import argparse

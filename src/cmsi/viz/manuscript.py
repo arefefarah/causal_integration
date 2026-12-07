@@ -1,27 +1,4 @@
 """THE STANDARD for every panel in the manuscript, in one place.
-
-A panel is a cell of fixed size whose axes sit inside fixed ABSOLUTE margins
-(PANEL_MARGIN, in inches), with its text at PANEL_FONT and 12-pt bold panel
-letters (`label_panels`). Three cell widths share one height and one set of
-margins:
-
-    CELL_SQUARE   2.5  x 2.5 in   axes 1.84 x 1.75    the default
-    CELL_WIDE     3.75 x 2.5 in   axes 3.09 x 1.75    rectangular, two to a row
-    CELL_FULL     7.5  x 2.5 in   axes 6.84 x 1.75    one panel across the page
-
-Every manuscript figure is an arrangement of cells, so its size follows from
-its layout: 1 x 3 squares, 1 x 2 wides or 1 full = 7.5 x 2.5 in; 2 x 2 squares
-= 5.0 x 5.0 in; a full over two wides = 7.5 x 5.0 in. Any two panels, in any
-two figures, therefore have the same margins and fonts by construction rather
-than by adjustment, and their axes line up when figures are stacked. The
-margins are sized for the widest labels any panel draws ("2000" on a y axis,
-a 9-pt title) and are the same for every cell whether or not a given panel
-needs them. Fonts are inside the PLOS 8-12 pt window; superscripts are Unicode
-glyphs, never mathtext, which would set them at 70 % of the label size.
-
-Files are saved at exactly their frame (`exact_frame`), never cropped to
-content, so panels tile edge to edge. Every manuscript figure gets its own
-folder under `manuscript_dir()`, holding every format of it.
 """
 
 from pathlib import Path
@@ -98,11 +75,6 @@ def letter(axes, letters="ABCDEFGH"):
 def manuscript_grid(draw, ncols, letters="ABCDEFGH", cell=CELL_SQUARE):
     """Standard panels tiled into an ncols-wide grid, lettered in reading order.
 
-    `draw` is a list of callables taking `ax`. Every cell is one `cell`-sized
-    panel with its axes at panel_rect(cell), so the figure is (cell width *
-    ncols) by (cell height * nrows) inches and each axes is exactly the size
-    and position it would have in a standalone panel file. Row-major order:
-    A B / C D.
     """
     ncols = int(ncols)
     nrows = int(np.ceil(len(draw) / ncols))
@@ -120,46 +92,9 @@ def manuscript_grid(draw, ncols, letters="ABCDEFGH", cell=CELL_SQUARE):
 
 
 def manuscript_dir(run="flagship"):
-    """Where manuscript figures go: results/manuscript/ for the flagship run
-    (the one the paper reports), results/manuscript_<run>/ for any other, so
-    re-rendering a satellite never overwrites the paper's figures."""
     return RESULTS / ("manuscript" if run == "flagship" else f"manuscript_{run}")
 
 
-# --------------------------------------------------------------------------- #
-# The manuscript's figures, numbered as in the paper
-# --------------------------------------------------------------------------- #
-# One folder per figure under manuscript_dir(), named fig<N>_<content> (or
-# figS_<content> for the supporting information); the composed figure inside
-# carries the same name (png, tif, svg) and `save_figures` drops a flat copy
-# of its png beside the folder, so the manuscript's media/ can be filled from
-# one listing. Panels inside a folder are A_..., B_...
-#
-# Renumber or rename HERE and nowhere else: every writer refers to a figure
-# by what it shows (FIG_WEIGHT, FIG_UNITS), never by its number, so moving a
-# figure in the paper is a one-line change here plus a rename of the folder
-# already on disk. Who writes each:
-#
-#   fig1   task, generative model, encoding, network  drawn by hand; not rendered
-#   fig2   read-out accuracy, 2 x 2                    04_figures.py (results.manuscript_panels)
-#   fig3   implied fusion weight, A-B                  04_figures.py
-#   fig4   bias: A relative bias vs true disparity,    08_behavioral.py fig4
-#          B probe trials (signed), C by inferred cause
-#   fig5   variance signature                          04_figures.py
-#   fig6   prior sweep                                 05_prior_sweep.py
-#   fig7   posterior decoding, RF shift of MSL and SIL 04_figures.py
-#   fig8   unit classes over 100 seeds                 neuronal/seeds.py units
-#   fig9   class lesions over 100 seeds                neuronal/seeds.py lesion
-#   fig10  the transformation and the causal decision  transformation/manuscript_figures
-#
-#   figS_lesion_networks     the lesion designs on two networks   neuronal/run.py r5
-#   figS_units_network       example units of one network         neuronal/run.py units
-#   figS_mixed_patterns      intermediate units' tuning patterns  neuronal/seeds.py patterns
-#   figS_eye_sweep           the eye-position-spread sweep        07_eye_sweep.py --param eye_sd
-#   figS_eye_mu_sweep        the mean-eye-position sweep          07_eye_sweep.py --param eye_mu
-#   figS_decision_frame      the decision's reference frame       transformation/manuscript_figures
-#
-#   (all scripts under scripts/)
 FIG_TASK = "fig1_task_model_network"
 FIG_SCATTER = "fig2_output_scatter"
 FIG_WEIGHT = "fig3_fusion_weight"

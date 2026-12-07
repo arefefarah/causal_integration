@@ -6,9 +6,6 @@ Three groups, concatenated in this order:
     prop_hand    linear push-pull code of the proprioceptive measurement
     prop_eye     linear push-pull code of the eye-position measurement
 
-Each group's activity is scaled by the cue's reliability (gain = K / variance)
-and then corrupted by Poisson spike-count noise. The network sees ONLY these
-three groups -- never p(C=1), disparity, the true sources, eye position, or C.
 """
 
 import numpy as np
@@ -17,9 +14,6 @@ import numpy as np
 def make_encoders(enc, rng):
     """Fixed tuning parameters, held constant across a dataset.
 
-    Seed this from cfg["seed"] rather than the data generator: two datasets built
-    from the same config then share an input basis, so a model trained on one can
-    be evaluated on the other.
     """
     return {
         "rf_centers": np.linspace(*enc["visual_field"], enc["n_vis"]),

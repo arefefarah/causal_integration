@@ -136,29 +136,6 @@ def implied_weights(pred, d, names, sig_out):
 def weight_analysis(pred, d, names, sig_out, acfg, grid=GRID, min_count=MIN_COUNT,
                     max_se=MAX_SE):
     """Everything about the implied weight on one run's test split.
-
-    `sig_out` is the read-out noise per output, measured on a p_common = 1
-    control (control_residuals). Returns (metrics, arrays); per channel
-    (`reads`), on every trial:
-
-        w, sigma_w, flags     the hybrid read, its nominal sd and the output
-                              each trial's weight came from (arrays)
-        outside, sd_vs_posterior (and its root / ratio parts), corr, the
-        shares of trials from the variance root, the position ratio and the
-        variance peak
-        compare               slope / R^2 / RMSE against the posterior
-        weight_regression     the weight regressed on the posterior (slope 1,
-                              intercept 0 for an optimal observer)
-        position_regression, variance_regression
-                              the two no-division headlines (SS7.1)
-        curve, midpoint_deg   the weight against disparity on `grid` (mean
-                              and standard error per bin) and the transition
-                              midpoint fitted to it, next to the analytical
-                              posterior's
-        by_posterior          the weight in posterior bins
-
-    plus `consistency`, the agreement of the two channels' reads trial by
-    trial, and `analytical`, the posterior's own midpoint and sharpness.
     """
     grid = np.asarray(acfg["disparity_grid"] if grid is None else grid, float)
     target = np.stack([d[k] for k in names], axis=1)
@@ -245,12 +222,6 @@ def print_summary(metrics):
 def assign_levels(values, levels):
     """Split trials by a reliability variable.
 
-    `levels` is either an int -- that many quantile bins, so every trial lands
-    in exactly one bin and the bins hold equal numbers of trials -- or a list
-    of centres, in which case each trial goes to the nearest centre (the
-    convention of analysis.by_reliability and the config's reliability_levels).
-
-    Returns (bin index per trial, list of (label, representative value)).
     """
     values = np.asarray(values, float)
     if np.isscalar(levels) or isinstance(levels, (int, np.integer)):
@@ -272,13 +243,6 @@ def weight_by_reliability(pred, d, names, sig_out, acfg, input_key, levels,
     disparity per channel (mean and standard error per bin), and the
     analytical posterior on the same bins.
 
-    The transition midpoint is fitted to the binned curve for the network and
-    for the analytical posterior alike, so the two are comparable; NaN when a
-    level keeps too few bins for the logistic to be identifiable.
-
-    Returns {level_label: {"value": v, "n": n, "analytical": (c, m),
-                           "vis": (c, w, n, se), "prop": (...),
-                           "midpoints": {...}}}
     """
     grid = np.asarray(acfg["disparity_grid"] if grid is None else grid, float)
     reads = implied_weights(pred, d, names, sig_out)
@@ -310,9 +274,6 @@ def _ramp(n, name="viridis"):
 
 
 def _on_grid(grid, centres, *values):
-    """Map per-bin values onto the full grid, NaN where the bin was dropped,
-    so that a dropped bin reads as a gap in the line and not as a segment
-    drawn straight across it (as in scripts/05_prior_sweep.py)."""
     grid = np.asarray(grid, float)
     out = [np.full(grid.shape, np.nan) for _ in values]
     for c, *vals in zip(np.asarray(centres, float), *values, strict=False):
@@ -323,12 +284,6 @@ def _on_grid(grid, centres, *values):
 
 
 def fig_weight_by_reliability(curves, input_key):
-    """Weight against signed disparity at each reliability level of one input,
-    the visual channel (left) and the proprioceptive one (right). Solid: the
-    network's implied weight, mean and 95 % interval per bin; dashed, same
-    colour: the analytical posterior at that level. The two dashed families
-    differ between inputs because the optimal weight depends on which cue is
-    noisy."""
     labels = list(curves)
     colors = _ramp(len(labels))
     fig, axes = plt.subplots(1, 2, figsize=SIZE["pair"], sharey=True)
@@ -352,9 +307,6 @@ def fig_weight_by_reliability(curves, input_key):
 
 
 def fig_midpoint_by_reliability(curves, input_key):
-    """Transition midpoint against the reliability level: network (both
-    channels) and analytical. The prediction is that a noisier cue tolerates
-    more disparity before segregation, so the midpoint moves outward."""
     vals = np.array([e["value"] for e in curves.values()])
     fig, ax = plt.subplots(figsize=SIZE["single"])
     ax.plot(vals, [e["midpoints"]["analytical"] for e in curves.values()], "--o",
@@ -389,13 +341,7 @@ def reliability_figures(pred, d, names, sig_out, acfg, inputs, levels, **kw):
     return figs, table
 
 
-# --------------------------------------------------------------------------- #
-# figures: the pipeline's weight figures for one run
-# --------------------------------------------------------------------------- #
 def baseline_figures(pred, d, names, sig_out, acfg, arrays, metrics):
-    """04_fusion_weight, 05_fusion_weight_by_reliability, 08v_variance_regression,
-    15_weight_vs_posterior and 16_weight_distribution exactly as the main
-    pipeline draws them (viz.results), from a weight_analysis result."""
     w, w_prop = arrays["vis"]["w"], arrays["prop"]["w"]
     grid = acfg["disparity_grid"]
     curves = by_reliability(d["disparity"], w, d["sig2_vis"], acfg["reliability_levels"], grid)
@@ -417,12 +363,7 @@ def baseline_figures(pred, d, names, sig_out, acfg, arrays, metrics):
     }
 
 
-# --------------------------------------------------------------------------- #
-# config overrides from the command line
-# --------------------------------------------------------------------------- #
 def parse_overrides(items):
-    """['rf_width=4', 'n_vis=100'] -> {'rf_width': 4.0, 'n_vis': 100}, values
-    parsed as yaml so lists and floats work: --set hidden=[32,32]."""
     import yaml
 
     out = {}
