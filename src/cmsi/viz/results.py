@@ -648,8 +648,13 @@ def panel_output_scatter(y, yhat, name, r2, rmse, ax=None):
                          f"{name}   R\u00b2 {r2:.3f}   RMSE {rmse:.2f}")
 
 
-def panel_variance_hump(sig, output_name, legend=True, ax=None):
-    """09/10_variance_hump on the WIDE cell: the four curves of SS7.6."""
+def variance_hump_ymax(sig, legend=True):
+    top = max(np.max(sig["mixture"]), np.max(sig["net"]))
+    return (1.4 if legend else 1.05) * top
+
+
+def panel_variance_hump(sig, output_name, legend=True, ax=None, ymax=None):
+
     ax = _panel_axes(ax, cell=CELL_WIDE)
     c = np.asarray(sig["centres"])
     ax.plot(c, sig["mixture"], "--o", lw=PANEL_LW, ms=PANEL_MS,
@@ -660,15 +665,12 @@ def panel_variance_hump(sig, output_name, legend=True, ax=None):
             label="between term w(1\u2212w)d\u00b2")
     ax.plot(c, sig["fixed"], "-", lw=1, color=COLORS.get("prop", "gray"),
             label="fixed weight (no hump)")
-    top = max(np.max(sig["mixture"]), np.max(sig["net"]))
     fig = _finish_panel(ax, "analytical p(C=1|x)", "variance (deg\u00b2)",
                         f"uncertainty vs causal ambiguity: {output_name}")
+    ax.set_ylim(0, variance_hump_ymax(sig, legend) if ymax is None else ymax)
     if legend:
-        ax.set_ylim(0, 1.4 * top)
         ax.legend(fontsize=PANEL_FONT["legend"], loc="upper right",
                   handlelength=1.4, labelspacing=0.25, borderaxespad=0.3)
-    else:
-        ax.set_ylim(0, 1.05 * top)
     return fig
 
 
@@ -774,8 +776,9 @@ def manuscript_panels(pred, d, names, analysis_cfg, w, w_prop, saved, metrics):
     }
     if "variance_signature_vis" in metrics and "variance_signature_prop" in metrics:
         sv, sp = metrics["variance_signature_vis"], metrics["variance_signature_prop"]
-        vh = [lambda ax=None: panel_variance_hump(sv, "var_vis", ax=ax),
-              lambda ax=None: panel_variance_hump(sp, "var_prop", legend=False, ax=ax)]
+        ymax = max(variance_hump_ymax(sv, legend=True), variance_hump_ymax(sp, legend=False))
+        vh = [lambda ax=None: panel_variance_hump(sv, "var_vis", ax=ax, ymax=ymax),
+              lambda ax=None: panel_variance_hump(sp, "var_prop", legend=False, ax=ax, ymax=ymax)]
         figs[f"{FIG_HUMP}/A_variance_hump_vis"] = vh[0]()
         figs[f"{FIG_HUMP}/B_variance_hump_prop"] = vh[1]()
         figs[f"{FIG_HUMP}/{FIG_HUMP}"] = manuscript_grid(vh, ncols=2, cell=CELL_WIDE)
